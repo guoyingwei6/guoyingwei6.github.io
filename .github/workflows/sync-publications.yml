@@ -1,0 +1,50 @@
+name: Sync publications from OpenAlex and ORCID
+
+on:
+  schedule:
+    - cron: '0 1 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-publications
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Sync new DOIs via OpenAlex, ORCID, and CrossRef
+        id: sync
+        run: node scripts/sync-publications.mjs
+
+      - name: Setup pnpm
+        if: steps.sync.outputs.added != '0'
+        uses: pnpm/action-setup@v4
+
+      - name: Install dependencies
+        if: steps.sync.outputs.added != '0'
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify build with new publications
+        if: steps.sync.outputs.added != '0'
+        run: pnpm build
+
+      - name: Commit and push updated publications.bib
+        if: steps.sync.outputs.added != '0'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/publications.bib
+          git commit -m "chore(publications): sync new entries from OpenAlex and ORCID"
+          git push origin HEAD:main

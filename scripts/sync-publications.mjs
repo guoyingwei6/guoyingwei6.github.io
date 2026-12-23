@@ -1,0 +1,160 @@
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const ORCID = '0000-0003-4236-0111';
+const OPENALEX_AUTHOR_ID = 'A5038391614';
+const MAILTO = 'guoyingwei@caas.cn';
+const USER_AGENT = `academic.guoyingwei.top (mailto:${MAILTO})`;
+const BIB_PATH = path.resolve(process.cwd(), 'src/data/publications.bib');
+const PREPRINT_PREFIXES = ['10.1101/', '10.21203/', '10.20944/'];
+const DRY_RUN = process.argv.includes('--dry-run');
+
+function normalizeDoi(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  return raw
+    .trim()
+    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '')
+    .replace(/^doi:\s*/i, '')
+    .trim()
+    .toLowerCase();
+}
+
+function isPreprintDoi(doi) {
+  return PREPRINT_PREFIXES.some((prefix) => doi.startsWith(prefix));
+}
+
+function parseExistingBib(content) {
+  const keys = new Set();
+  const dois = new Set();
+
+  for (const match of content.matchAll(/@[a-zA-Z]+\s*[{(]\s*([^,\s]+)\s*,/g)) {
+    keys.add(match[1].trim());
+  }
+  for (const match of content.matchAll(/\bdoi\s*=\s*[{"]([^}"]+)[}"]/gi)) {
+    const doi = normalizeDoi(match[1]);
+    if (doi) dois.add(doi);
+  }
+  return { keys, dois };
+}
+
+async function fetchJson(url, headers = {}) {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', ...headers },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} fetching ${url}`);
+  }
+  return res.json();
+}
+
+async function fetchOpenAlexDois(filter) {
+  const url = `https://api.openalex.org/works?filter=${encodeURIComponent(filter)}&per-page=200&select=doi,type,title,publication_year&mailto=${encodeURIComponent(MAILTO)}`;
+  const data = await fetchJson(url);
+  const dois = new Set();
+  for (const work of data.results ?? []) {
+    if (!['article', 'review'].includes(work.type)) continue;
+    const doi = normalizeDoi(work.doi);
+    if (!doi || isPreprintDoi(doi)) continue;
+    dois.add(doi);
+  }
+  return dois;
+}
+
+async function fetchOrcidDois() {
+  const url = `https://pub.orcid.org/v3.0/${ORCID}/works`;
+  const data = await fetchJson(url);
+  const dois = new Set();
+  for (const group of data.group ?? []) {
+    for (const summary of group['work-summary'] ?? []) {
+      const workType = String(summary.type ?? '').toLowerCase();
+      if (workType === 'preprint' || workType === 'data-set') continue;
+      for (const ext of summary['external-ids']?.['external-id'] ?? []) {
+        if (String(ext['external-id-type'] ?? '').toLowerCase() !== 'doi') continue;
+        const doi = normalizeDoi(ext['external-id-value']);
+        if (!doi || isPreprintDoi(doi)) continue;
+        dois.add(doi);
+      }
+    }
+  }
+  return dois;
+}
+
+async function fetchCrossrefBibtex(doi) {
+  const url = `https://api.crossref.org/works/${encodeURIComponent(doi)}/transform/application/x-bibtex`;
+  const res = await fetch(url, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'application/x-bibtex' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} fetching BibTeX for DOI ${doi}`);
+  }
+  return (await res.text()).trim();
+}
+
+function makeUniqueBibEntry(rawBib, seenKeys) {
+  const match = /^(@[a-zA-Z]+\s*[{(]\s*)([^,\s]+)(\s*,)/.exec(rawBib);
+  if (!match) {
+    throw new Error(`Unexpected BibTeX header: ${rawBib.slice(0, 80)}`);
+  }
+  const baseKey = match[2].trim();
+  let finalKey = baseKey;
+  let suffix = 2;
+  while (seenKeys.has(finalKey)) {
+    finalKey = `${baseKey}_${suffix}`;
+    suffix += 1;
+  }
+  seenKeys.add(finalKey);
+  if (finalKey === baseKey) return { key: finalKey, entry: rawBib };
+  return {
+    key: finalKey,
+    entry: `${match[1]}${finalKey}${match[3]}${rawBib.slice(match[0].length)}`,
+  };
+}
+
+function writeOutput(addedCount) {
+  if (!process.env.GITHUB_OUTPUT) return;
+  appendFileSync(process.env.GITHUB_OUTPUT, `added=${addedCount}\n`, 'utf-8');
+}
+
+const existingContent = readFileSync(BIB_PATH, 'utf-8');
+const { keys: seenKeys, dois: existingDois } = parseExistingBib(existingContent);
+
+const [oaById, oaByOrcid, orcidDois] = await Promise.all([
+  fetchOpenAlexDois(`author.id:${OPENALEX_AUTHOR_ID}`),
+  fetchOpenAlexDois(`author.orcid:${ORCID}`),
+  fetchOrcidDois(),
+]);
+
+const discoveredDois = new Set([...oaById, ...oaByOrcid, ...orcidDois]);
+const newDois = [...discoveredDois].filter((doi) => !existingDois.has(doi)).sort();
+
+console.log(
+  `Existing: ${existingDois.size} | OpenAlex(id): ${oaById.size} | OpenAlex(orcid): ${oaByOrcid.size} | ORCID: ${orcidDois.size} | New: ${newDois.length}`,
+);
+
+if (newDois.length === 0) {
+  writeOutput(0);
+  process.exit(0);
+}
+
+const addedEntries = [];
+for (let i = 0; i < newDois.length; i += 1) {
+  const doi = newDois[i];
+  if (i > 0) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  const rawBib = await fetchCrossrefBibtex(doi);
+  const { key, entry } = makeUniqueBibEntry(rawBib, seenKeys);
+  console.log(`Fetched ${doi} -> ${key}`);
+  addedEntries.push(entry);
+}
+
+if (!DRY_RUN) {
+  const updated = `${addedEntries.join('\n\n')}\n\n${existingContent.trimStart()}`;
+  writeFileSync(BIB_PATH, updated, 'utf-8');
+} else {
+  console.log('Dry-run mode: publications.bib was not modified.');
+}
+
+writeOutput(addedEntries.length);
