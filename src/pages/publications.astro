@@ -1,0 +1,141 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getAllPublications, groupByYear, isHighlightedAuthor } from '../lib/publications';
+
+const allPublications = getAllPublications();
+const yearGroups = groupByYear(allPublications);
+---
+
+<BaseLayout
+  title="Publications - Yingwei Guo"
+  lang="en"
+  wide={true}
+  description="Peer-reviewed publications by Yingwei Guo in livestock population genomics and animal genetics."
+>
+  <h1 class="text-[28px] font-semibold tracking-tight leading-tight text-[var(--fg)]">
+    Publications
+  </h1>
+
+  <div class="mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_120px] lg:gap-12">
+    <div class="space-y-10 min-w-0">
+      {yearGroups.map(({ year, publications }) => (
+        <section id={`year-${year}`} class="scroll-mt-24">
+          <h2 class="border-b border-[var(--border)] pb-2 text-[19px] font-semibold tabular-nums text-[var(--fg)]">
+            {year}
+          </h2>
+
+          <ol class="divide-y divide-[var(--border)]">
+            {publications.map((pub) => (
+              <li id={pub.key} class="scroll-mt-24 py-5">
+                <div class="text-[16px] font-medium leading-[1.55] text-[var(--fg)]">
+                  {pub.url ? (
+                    <a
+                      href={pub.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="transition-colors duration-150 hover:text-[var(--accent)]"
+                    >
+                      {pub.title}
+                    </a>
+                  ) : (
+                    pub.title
+                  )}
+                </div>
+
+                <p class="mt-1.5 text-[13.5px] leading-[1.6] text-[var(--muted)]">
+                  {pub.authors.map((author, idx) => (
+                    <>
+                      {idx > 0 && ', '}
+                      {isHighlightedAuthor(author) ? (
+                        <span class="font-semibold text-[var(--fg)] underline decoration-[var(--border)] underline-offset-4">
+                          {author}
+                        </span>
+                      ) : (
+                        author
+                      )}
+                    </>
+                  ))}
+                </p>
+
+                <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-[var(--muted)]">
+                  <span class="italic">{pub.venue}</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="tabular-nums">{pub.year}</span>
+                  {pub.doi && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <a
+                        href={`https://doi.org/${pub.doi}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="underline decoration-[var(--border)] underline-offset-4 transition-colors duration-150 hover:text-[var(--accent)] hover:decoration-[var(--accent)]"
+                      >
+                        {pub.doi}
+                      </a>
+                    </>
+                  )}
+                </div>
+
+                <details class="bibtex-details mt-2 text-[13.5px]" data-pagefind-ignore>
+                  <summary class="cursor-pointer select-none text-[var(--muted)] transition-colors duration-150 hover:text-[var(--accent)] w-fit">
+                    BibTeX
+                  </summary>
+                  <div class="mt-2 flex items-start gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] p-3">
+                    <pre class="min-w-0 flex-1 overflow-x-auto font-mono text-[13px] leading-[1.6] text-[var(--fg)]"><code>{pub.rawBibtex}</code></pre>
+                    <button
+                      type="button"
+                      data-copy-bibtex
+                      class="shrink-0 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-[13px] text-[var(--muted)] transition-colors duration-150 hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+    </div>
+
+    <aside class="hidden lg:block" data-pagefind-ignore>
+      <nav aria-label="Jump to year" class="sticky top-24">
+        <ul class="space-y-2 border-l border-[var(--border)] pl-4 text-[13.5px] tabular-nums">
+          {yearGroups.map(({ year, publications }) => (
+            <li>
+              <a
+                href={`#year-${year}`}
+                class="flex items-center justify-between gap-3 text-[var(--muted)] transition-colors duration-150 hover:text-[var(--accent)]"
+              >
+                <span>{year}</span>
+                <span>{publications.length}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </aside>
+  </div>
+
+  <script is:inline>
+    document.querySelectorAll('[data-copy-bibtex]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const code = button.closest('details')?.querySelector('code');
+        if (!code) return;
+        const text = code.textContent || '';
+        try {
+          await navigator.clipboard.writeText(text);
+          button.textContent = 'Copied';
+          setTimeout(() => {
+            button.textContent = 'Copy';
+          }, 1600);
+        } catch {
+          button.textContent = 'Failed';
+          setTimeout(() => {
+            button.textContent = 'Copy';
+          }, 1600);
+        }
+      });
+    });
+  </script>
+</BaseLayout>

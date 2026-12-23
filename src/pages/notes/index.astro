@@ -1,0 +1,134 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllNotes, getNoteCategories, groupNotesByYear } from '../../lib/notes';
+
+const notes = await getAllNotes();
+const categories = getNoteCategories(notes);
+const yearGroups = groupNotesByYear(notes);
+---
+
+<BaseLayout
+	title="Notes - Yingwei Guo"
+	description="生物信息学分析、科研工作流与工具笔记。"
+	lang="zh-CN"
+>
+	<header class="mb-8">
+		<h1 class="text-[28px] font-semibold tracking-tight leading-tight text-[var(--fg)]">Notes</h1>
+		<p class="mt-2 text-[16px] leading-[1.7] text-[var(--muted)]">
+			生物信息学分析、科研工作流与工具笔记。
+		</p>
+
+		{categories.length > 0 && (
+			<div
+				class="mt-6 inline-flex max-w-full overflow-x-auto rounded-md border border-[var(--border)] bg-[var(--bg)]"
+				role="group"
+				aria-label="分类筛选"
+				data-pagefind-ignore
+			>
+				<button
+					type="button"
+					aria-pressed="true"
+					data-filter-category=""
+					class="note-tab cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-[13.5px] font-medium transition-[background-color,color] duration-150"
+				>
+					全部
+				</button>
+				{categories.map((cat) => (
+					<button
+						type="button"
+						aria-pressed="false"
+						data-filter-category={cat}
+						class="note-tab cursor-pointer whitespace-nowrap border-l border-[var(--border)] px-3.5 py-1.5 text-[13.5px] font-medium transition-[background-color,color] duration-150"
+					>
+						{cat}
+					</button>
+				))}
+			</div>
+		)}
+	</header>
+
+	<div id="notes-list" class="space-y-10">
+		{yearGroups.map(({ year, notes: yearNotes }) => (
+			<section data-year-group={String(year)}>
+				<h2 class="mb-2 border-b border-[var(--border)] pb-2 text-[19px] font-semibold tabular-nums text-[var(--fg)]">
+					{year}
+				</h2>
+				<ul class="divide-y divide-[var(--border)]">
+					{yearNotes.map((note) => (
+						<li
+							data-note-row
+							data-category={note.category ?? ''}
+							class="py-3"
+						>
+							<a
+								href={`/notes/${note.slug}/`}
+								class="group flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+							>
+								<span class="min-w-0 text-[16px] leading-[1.6] text-[var(--fg)] transition-colors duration-150 group-hover:text-[var(--accent)]">
+									{note.title}
+								</span>
+								<span class="flex shrink-0 items-baseline gap-2.5 text-[13.5px] text-[var(--muted)]">
+									{note.category && <span>{note.category}</span>}
+									<time datetime={note.dateStr} class="tabular-nums">
+										{note.dateStr}
+									</time>
+								</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</section>
+		))}
+	</div>
+</BaseLayout>
+
+<style>
+	.note-tab[aria-pressed='true'] {
+		background-color: var(--fg);
+		color: var(--bg);
+	}
+
+	.note-tab[aria-pressed='false'] {
+		background-color: transparent;
+		color: var(--muted);
+	}
+
+	.note-tab[aria-pressed='false']:hover {
+		background-color: var(--surface);
+		color: var(--fg);
+	}
+
+	.note-tab:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
+</style>
+
+<script>
+	const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter-category]'));
+	const rows = Array.from(document.querySelectorAll<HTMLLIElement>('[data-note-row]'));
+	const groups = Array.from(document.querySelectorAll<HTMLElement>('[data-year-group]'));
+
+	function applyFilter(category: string) {
+		for (const tab of tabs) {
+			const selected = (tab.dataset.filterCategory ?? '') === category;
+			tab.setAttribute('aria-pressed', String(selected));
+		}
+
+		for (const row of rows) {
+			const match = !category || (row.dataset.category ?? '') === category;
+			row.hidden = !match;
+		}
+
+		for (const group of groups) {
+			const hasVisible = group.querySelector('[data-note-row]:not([hidden])') !== null;
+			group.hidden = !hasVisible;
+		}
+	}
+
+	for (const tab of tabs) {
+		tab.addEventListener('click', () => {
+			applyFilter(tab.dataset.filterCategory ?? '');
+		});
+	}
+</script>

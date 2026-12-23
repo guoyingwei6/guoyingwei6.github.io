@@ -1,0 +1,130 @@
+---
+const pathname = Astro.url.pathname;
+const isPublications = pathname.startsWith("/publications");
+const isNotes = pathname.startsWith("/notes");
+---
+
+<header class="site-header sticky top-0 z-40" id="site-header">
+  <div class="w-full max-w-[1040px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3">
+    <a
+      href="/"
+      class="text-[14.5px] sm:text-[17.5px] font-bold tracking-[-0.02em] text-[var(--fg)] no-underline hover:text-[var(--accent)] whitespace-nowrap shrink-0"
+    >
+      Yingwei Guo
+    </a>
+
+    <nav aria-label="Primary" class="flex items-center gap-2 sm:gap-5 shrink-0">
+      <a
+        href="/publications/"
+        aria-current={isPublications ? "page" : undefined}
+        class={`text-[13px] sm:text-[13.5px] whitespace-nowrap no-underline transition-colors ${
+          isPublications
+            ? "text-[var(--fg)] font-medium underline decoration-[var(--accent)] underline-offset-[0.35em]"
+            : "text-[var(--muted)] hover:text-[var(--fg)]"
+        }`}
+      >
+        Publications
+      </a>
+      <a
+        href="/notes/"
+        aria-current={isNotes ? "page" : undefined}
+        class={`text-[13px] sm:text-[13.5px] whitespace-nowrap no-underline transition-colors ${
+          isNotes
+            ? "text-[var(--fg)] font-medium underline decoration-[var(--accent)] underline-offset-[0.35em]"
+            : "text-[var(--muted)] hover:text-[var(--fg)]"
+        }`}
+      >
+        Notes
+      </a>
+
+      <button
+        type="button"
+        data-search-open
+        aria-label="Search site"
+        class="inline-flex items-center justify-center gap-1.5 w-7 h-7 sm:w-auto sm:h-8 sm:px-2.5 rounded-md border border-[var(--border)] text-[13.5px] text-[var(--muted)] hover:text-[var(--fg)] hover:border-[var(--muted)] cursor-pointer transition-[color,border-color]"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8"></circle>
+          <path d="m21 21-4.3-4.3"></path>
+        </svg>
+        <span class="hidden sm:inline text-[13px] leading-none opacity-80">/</span>
+      </button>
+
+      <button
+        type="button"
+        id="theme-toggle"
+        aria-label="Toggle color theme"
+        class="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-md text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface)] cursor-pointer transition-[color,background-color]"
+      >
+        <svg
+          class="icon-moon"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+        </svg>
+        <svg
+          class="icon-sun"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path>
+          <path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path>
+          <path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path>
+          <path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path>
+          <path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const header = document.getElementById("site-header");
+  const updateScrolled = () => {
+    if (!header) return;
+    header.dataset.scrolled = window.scrollY > 8 ? "true" : "false";
+  };
+  updateScrolled();
+  window.addEventListener("scroll", updateScrolled, { passive: true });
+
+  const toggle = document.getElementById("theme-toggle");
+  toggle?.addEventListener("click", () => {
+    const next =
+      document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem("theme", next);
+    } catch {
+      // Ignore storage errors in restricted browsing contexts.
+    }
+  });
+</script>

@@ -1,0 +1,268 @@
+<dialog
+  id="search-dialog"
+  class="search-dialog"
+  aria-label="Search site"
+  data-pagefind-ignore
+>
+  <div class="flex flex-col max-h-[min(76vh,620px)]">
+    <div class="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--border)]">
+      <svg
+        class="text-[var(--muted)] shrink-0"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="11" cy="11" r="8"></circle>
+        <path d="m21 21-4.3-4.3"></path>
+      </svg>
+      <input
+        id="search-input"
+        type="search"
+        aria-label="Search publications and notes"
+        placeholder="Search publications and notes..."
+        autocomplete="off"
+        spellcheck="false"
+        class="w-full bg-transparent text-[16px] text-[var(--fg)] placeholder:text-[var(--muted)] focus:outline-none"
+      />
+      <button
+        type="button"
+        id="search-close"
+        aria-label="Close search"
+        class="text-[13px] text-[var(--muted)] hover:text-[var(--fg)] px-2 py-1 rounded border border-[var(--border)] cursor-pointer shrink-0 transition-colors"
+      >
+        Esc
+      </button>
+    </div>
+
+    <div
+      id="search-status"
+      role="status"
+      aria-live="polite"
+      class="px-4 py-3 text-[13.5px] text-[var(--muted)]"
+    >
+      Type to search publications and notes.
+    </div>
+
+    <ul
+      id="search-results"
+      class="overflow-y-auto px-2 pb-2 m-0 list-none flex flex-col gap-1 empty:hidden"
+    ></ul>
+  </div>
+</dialog>
+
+<script>
+  interface PagefindResultData {
+    url: string;
+    meta?: { title?: string };
+    excerpt?: string;
+  }
+
+  interface PagefindModule {
+    init?: () => Promise<void>;
+    search: (query: string) => Promise<{
+      results: Array<{ data: () => Promise<PagefindResultData> }>;
+    }>;
+  }
+
+  const dialog = document.getElementById("search-dialog") as HTMLDialogElement | null;
+  const input = document.getElementById("search-input") as HTMLInputElement | null;
+  const closeBtn = document.getElementById("search-close");
+  const statusEl = document.getElementById("search-status");
+  const resultsEl = document.getElementById("search-results");
+
+  let pagefindPromise: Promise<PagefindModule | null> | null = null;
+  let debounceTimer: number | undefined;
+  let activeQueryToken = 0;
+
+  const loadPagefind = () => {
+    if (!pagefindPromise) {
+      pagefindPromise = (async () => {
+        try {
+          const url = "/pagefind/pagefind.js";
+          const mod = (await import(/* @vite-ignore */ url)) as PagefindModule;
+          if (typeof mod.init === "function") {
+            await mod.init();
+          }
+          return mod;
+        } catch {
+          pagefindPromise = null;
+          return null;
+        }
+      })();
+    }
+    return pagefindPromise;
+  };
+
+  const formatUrlLabel = (rawUrl: string) => {
+    if (rawUrl === "/" || rawUrl === "/index.html") return "Home";
+    if (rawUrl.startsWith("/publications")) return `Publications · ${rawUrl}`;
+    if (rawUrl.startsWith("/notes")) return `Notes · ${rawUrl}`;
+    return rawUrl;
+  };
+
+  const appendSafeExcerpt = (container: HTMLElement, rawHtml: string) => {
+    const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+    const walk = (node: Node, target: Node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        target.appendChild(document.createTextNode(node.textContent ?? ""));
+        return;
+      }
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node as Element;
+        if (el.tagName.toLowerCase() === "mark") {
+          const mark = document.createElement("mark");
+          el.childNodes.forEach((child) => walk(child, mark));
+          target.appendChild(mark);
+          return;
+        }
+        el.childNodes.forEach((child) => walk(child, target));
+      }
+    };
+    doc.body.childNodes.forEach((child) => walk(child, container));
+  };
+
+  const setStatus = (text: string) => {
+    if (!statusEl) return;
+    statusEl.textContent = text;
+    statusEl.hidden = text.length === 0;
+  };
+
+  const runSearch = async (query: string) => {
+    if (!resultsEl) return;
+    const token = ++activeQueryToken;
+    const trimmed = query.trim();
+
+    if (!trimmed) {
+      resultsEl.replaceChildren();
+      setStatus("Type to search publications and notes.");
+      return;
+    }
+
+    setStatus("Searching...");
+    const pf = await loadPagefind();
+    if (token !== activeQueryToken) return;
+
+    if (!pf) {
+      resultsEl.replaceChildren();
+      setStatus("Search index is unavailable. Run pnpm build to generate /pagefind/.");
+      return;
+    }
+
+    let items: PagefindResultData[];
+    try {
+      const searchRes = await pf.search(trimmed);
+      items = await Promise.all(
+        searchRes.results.slice(0, 12).map((item) => item.data())
+      );
+    } catch {
+      if (token !== activeQueryToken) return;
+      resultsEl.replaceChildren();
+      setStatus("Search failed. Please try again.");
+      return;
+    }
+    if (token !== activeQueryToken) return;
+
+    resultsEl.replaceChildren();
+
+    if (items.length === 0) {
+      setStatus(`No results for "${trimmed}".`);
+      return;
+    }
+
+    setStatus("");
+    const frag = document.createDocumentFragment();
+    for (const item of items) {
+      const li = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = item.url;
+      link.className =
+        "block px-3 py-2.5 rounded-md no-underline hover:bg-[var(--surface)] focus-visible:bg-[var(--surface)] transition-[background-color]";
+
+      const title = document.createElement("div");
+      title.className = "text-[15px] font-medium text-[var(--fg)] leading-snug";
+      title.textContent = item.meta?.title || item.url;
+
+      const meta = document.createElement("div");
+      meta.className = "text-[13px] text-[var(--muted)] mt-0.5 tabular-nums truncate";
+      meta.textContent = formatUrlLabel(item.url);
+
+      link.append(title, meta);
+
+      if (item.excerpt) {
+        const excerpt = document.createElement("p");
+        excerpt.className =
+          "search-result-excerpt text-[13.5px] text-[var(--muted)] leading-relaxed mt-1 mb-0";
+        appendSafeExcerpt(excerpt, item.excerpt);
+        link.append(excerpt);
+      }
+
+      li.appendChild(link);
+      frag.appendChild(li);
+    }
+    resultsEl.appendChild(frag);
+  };
+
+  const openDialog = () => {
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    input?.focus();
+    input?.select();
+    void loadPagefind();
+  };
+
+  const closeDialog = () => {
+    dialog?.close();
+  };
+
+  document.querySelectorAll("[data-search-open]").forEach((btn) => {
+    btn.addEventListener("click", openDialog);
+  });
+
+  closeBtn?.addEventListener("click", closeDialog);
+
+  dialog?.addEventListener("click", (event) => {
+    if (event.target === dialog) {
+      closeDialog();
+    }
+  });
+
+  input?.addEventListener("input", () => {
+    if (debounceTimer) window.clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(() => {
+      void runSearch(input.value);
+    }, 150);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      if (dialog?.open) {
+        closeDialog();
+      } else {
+        openDialog();
+      }
+      return;
+    }
+
+    if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName.toLowerCase();
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      event.preventDefault();
+      openDialog();
+    }
+  });
+</script>

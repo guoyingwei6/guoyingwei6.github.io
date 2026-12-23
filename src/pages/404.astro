@@ -1,0 +1,19 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+
+<BaseLayout title="404 - Yingwei Guo" description="Page not found." pagefindIgnore={true}>
+  <section class="py-12">
+    <h1 class="text-[28px] font-bold tracking-[-0.025em] leading-tight text-[var(--fg)] m-0">
+      Page not found
+    </h1>
+    <p class="mt-4 text-[16px] text-[var(--muted)] max-w-[52ch]">
+      The page you requested does not exist or has moved.
+    </p>
+    <p class="mt-6 flex items-center gap-5 text-[15px]">
+      <a href="/" class="text-[var(--accent)] underline">Home</a>
+      <a href="/publications/" class="text-[var(--muted)] hover:text-[var(--fg)]">Publications</a>
+      <a href="/notes/" class="text-[var(--muted)] hover:text-[var(--fg)]">Notes</a>
+    </p>
+  </section>
+</BaseLayout>

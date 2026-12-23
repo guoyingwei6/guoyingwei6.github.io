@@ -1,0 +1,168 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllNotes, type NoteItem } from '../../lib/notes';
+
+export async function getStaticPaths() {
+	const notes = await getAllNotes();
+	return notes.map((note) => ({
+		params: { slug: note.slug },
+		props: { note },
+	}));
+}
+
+interface Props {
+	note: NoteItem;
+}
+
+const { note } = Astro.props;
+const { Content, headings } = await render(note.entry);
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const showToc = tocHeadings.length >= 2;
+---
+
+<BaseLayout
+	title={`${note.title} - Yingwei Guo`}
+	description={note.description}
+	lang="zh-CN"
+	wide={true}
+>
+	<div class={showToc ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12 lg:items-start' : ''}>
+		<div class="min-w-0 max-w-[68ch]">
+			<header class="mb-8 border-b border-[var(--border)] pb-5">
+				<h1 class="text-balance text-[26px] font-semibold leading-[1.35] tracking-tight text-[var(--fg)] sm:text-[30px]">
+					{note.title}
+				</h1>
+				<p class="mt-3 text-[13.5px] text-[var(--muted)]">
+					<time datetime={note.dateStr} class="tabular-nums">{note.dateStr}</time>
+					{note.category && <span> · {note.category}</span>}
+				</p>
+			</header>
+
+			{showToc && (
+				<details
+					class="mb-8 rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-3 lg:hidden"
+					data-pagefind-ignore
+				>
+					<summary class="cursor-pointer select-none text-[13.5px] font-medium text-[var(--fg)]">
+						目录
+					</summary>
+					<nav aria-label="文章目录" class="mt-3">
+						<ul class="space-y-1.5 text-[13.5px] leading-[1.5]">
+							{tocHeadings.map((h) => (
+								<li class={h.depth === 3 ? 'pl-4' : ''}>
+									<a
+										href={`#${h.slug}`}
+										class="block text-[var(--muted)] transition-colors duration-150 hover:text-[var(--fg)]"
+									>
+										{h.text}
+									</a>
+								</li>
+							))}
+						</ul>
+					</nav>
+				</details>
+			)}
+
+			<article class="note-prose min-w-0">
+				<Content />
+			</article>
+
+			<footer class="mt-12 border-t border-[var(--border)] pt-6" data-pagefind-ignore>
+				<a
+					href="/notes/"
+					class="text-[13.5px] text-[var(--muted)] transition-colors duration-150 hover:text-[var(--fg)]"
+				>
+					← 返回 Notes
+				</a>
+			</footer>
+		</div>
+
+		{showToc && (
+			<aside
+				class="hidden lg:block lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
+				data-pagefind-ignore
+			>
+				<nav aria-label="文章目录">
+					<p class="mb-2.5 text-[13.5px] font-medium text-[var(--fg)]">目录</p>
+					<ul class="space-y-1 border-l border-[var(--border)] text-[13.5px] leading-[1.45]">
+						{tocHeadings.map((h) => (
+							<li>
+								<a
+									href={`#${h.slug}`}
+									data-toc-link={h.slug}
+									class={`toc-link -ml-px block border-l border-transparent py-1 text-[var(--muted)] transition-[color,border-color] duration-150 hover:text-[var(--fg)] ${h.depth === 3 ? 'pl-6' : 'pl-3'}`}
+								>
+									{h.text}
+								</a>
+							</li>
+						))}
+					</ul>
+				</nav>
+			</aside>
+		)}
+	</div>
+</BaseLayout>
+
+<style>
+	.toc-link[aria-current='true'] {
+		border-left-color: var(--accent);
+		color: var(--fg);
+		font-weight: 500;
+	}
+</style>
+
+<script>
+	const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+	if (tocLinks.length > 0) {
+		const slugMap = new Map<string, HTMLAnchorElement>();
+		const headings: HTMLElement[] = [];
+
+		for (const link of tocLinks) {
+			const slug = link.dataset.tocLink;
+			if (!slug) continue;
+			const target = document.getElementById(slug);
+			if (!target) continue;
+			slugMap.set(slug, link);
+			headings.push(target);
+		}
+
+		let activeSlug = '';
+		function setActive(slug: string) {
+			if (slug === activeSlug) return;
+			activeSlug = slug;
+			for (const [id, link] of slugMap) {
+				if (id === slug) {
+					link.setAttribute('aria-current', 'true');
+				} else {
+					link.removeAttribute('aria-current');
+				}
+			}
+		}
+
+		function updateFromScroll() {
+			if (headings.length === 0) return;
+			const offset = 112;
+			let current = headings[0].id;
+			for (const h of headings) {
+				if (h.getBoundingClientRect().top <= offset) {
+					current = h.id;
+				} else {
+					break;
+				}
+			}
+			setActive(current);
+		}
+
+		const observer = new IntersectionObserver(
+			() => updateFromScroll(),
+			{ rootMargin: '-80px 0px -65% 0px', threshold: [0, 1] },
+		);
+
+		for (const h of headings) {
+			observer.observe(h);
+		}
+		window.addEventListener('scroll', updateFromScroll, { passive: true });
+		updateFromScroll();
+	}
+</script>
