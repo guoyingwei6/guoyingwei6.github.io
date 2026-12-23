@@ -49,7 +49,7 @@
     ├── data/
     │   ├── profile.ts               # 姓名、简介、履历与外部链接（含 Google Scholar）
     │   ├── publications.bib         # 全部论文 BibTeX 源数据
-    │   └── publications.meta.ts     # 作者高亮别名与首页 Selected publications 列表
+    │   └── publications.meta.ts     # 作者高亮别名（首页自动按时间倒序取最新 5 篇 Recent publications）
     ├── layouts/BaseLayout.astro     # 全局 HTML 布局与主题初始化
     ├── lib/
     │   ├── notes.ts                 # 标题前缀剥离、UTC+8 日期回退、FNV-1a 短码与年份分组
@@ -331,7 +331,7 @@ await sharp("/path/to/your-photo.jpg")
   # 实际拉取并将新条目前置写入 src/data/publications.bib
   node scripts/sync-publications.mjs
   ```
-- **调整首页代表作**：编辑 `src/data/publications.meta.ts` 中的 `SELECTED_KEYS`（数组内必须是 `publications.bib` 中存在的 citation key），以及 `AUTHOR_ALIASES`（控制作者名加粗高亮）。
+- **调整作者高亮**：首页 `Recent publications` 默认自动按年份与月份倒序展示最新 5 篇（新论文同步后无需手动改列表）；如需调整作者名加粗高亮，编辑 `src/data/publications.meta.ts` 中的 `AUTHOR_ALIASES`。
 
 ### 7.4 Notes 解析与路由规则
 

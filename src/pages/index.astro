@@ -2,9 +2,9 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import avatar from '../assets/avatar.jpg';
 import { profile } from '../data/profile';
-import { getSelectedPublications, isHighlightedAuthor } from '../lib/publications';
+import { getRecentPublications, isHighlightedAuthor } from '../lib/publications';
 
-const selectedPublications = getSelectedPublications();
+const recentPublications = getRecentPublications(5);
 const profileLinks = profile.googleScholarUrl
   ? [...profile.links, { label: 'Google Scholar', href: profile.googleScholarUrl, external: true }]
   : profile.links;
@@ -69,7 +69,7 @@ const profileLinks = profile.googleScholarUrl
   <section class="border-t border-[var(--border)] pt-10">
     <div class="flex flex-wrap items-baseline justify-between gap-4">
       <h2 class="text-[19px] font-semibold tracking-tight text-[var(--fg)]">
-        Selected publications
+        Recent publications
       </h2>
       <a
         href="/publications/"
@@ -80,7 +80,7 @@ const profileLinks = profile.googleScholarUrl
     </div>
 
     <ol class="mt-6 divide-y divide-[var(--border)]">
-      {selectedPublications.map((pub) => (
+      {recentPublications.map((pub) => (
         <li class="py-5 first:pt-0 last:pb-0">
           <div class="text-[16px] font-medium leading-[1.55] text-[var(--fg)]">
             {pub.url ? (

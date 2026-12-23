@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Cite } from '@citation-js/core';
 import '@citation-js/plugin-bibtex';
-import { AUTHOR_ALIASES, SELECTED_KEYS } from '../data/publications.meta';
+import { AUTHOR_ALIASES } from '../data/publications.meta';
 
 export interface Publication {
   key: string;
@@ -213,12 +213,6 @@ function parsePublications(): Publication[] {
     });
   }
 
-  for (const selectedKey of SELECTED_KEYS) {
-    if (!seenKeys.has(selectedKey)) {
-      throw new Error(`Selected publication key "${selectedKey}" not found in publications.bib`);
-    }
-  }
-
   return publications.sort((a, b) => {
     if (b.year !== a.year) return b.year - a.year;
     if (b.month !== a.month) return b.month - a.month;
@@ -235,15 +229,8 @@ export function getAllPublications(): Publication[] {
   return cachedPublications;
 }
 
-export function getSelectedPublications(): Publication[] {
-  const byKey = new Map(getAllPublications().map((pub) => [pub.key, pub]));
-  return SELECTED_KEYS.map((key) => {
-    const pub = byKey.get(key);
-    if (!pub) {
-      throw new Error(`Selected publication key "${key}" not found in publications.bib`);
-    }
-    return pub;
-  });
+export function getRecentPublications(limit = 5): Publication[] {
+  return getAllPublications().slice(0, limit);
 }
 
 export function isHighlightedAuthor(authorName: string): boolean {
