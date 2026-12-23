@@ -75,22 +75,6 @@ const yearGroups = groupByYear(allPublications);
                     </>
                   )}
                 </div>
-
-                <details class="bibtex-details mt-2 text-[13.5px]" data-pagefind-ignore>
-                  <summary class="cursor-pointer select-none text-[var(--muted)] transition-colors duration-150 hover:text-[var(--accent)] w-fit">
-                    BibTeX
-                  </summary>
-                  <div class="mt-2 flex items-start gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] p-3">
-                    <pre class="min-w-0 flex-1 overflow-x-auto font-mono text-[13px] leading-[1.6] text-[var(--fg)]"><code>{pub.rawBibtex}</code></pre>
-                    <button
-                      type="button"
-                      data-copy-bibtex
-                      class="shrink-0 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-[13px] text-[var(--muted)] transition-colors duration-150 hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                    >
-                      Copy
-                    </button>
-                  </div>
-                </details>
               </li>
             ))}
           </ol>
@@ -116,26 +100,4 @@ const yearGroups = groupByYear(allPublications);
       </nav>
     </aside>
   </div>
-
-  <script is:inline>
-    document.querySelectorAll('[data-copy-bibtex]').forEach((button) => {
-      button.addEventListener('click', async () => {
-        const code = button.closest('details')?.querySelector('code');
-        if (!code) return;
-        const text = code.textContent || '';
-        try {
-          await navigator.clipboard.writeText(text);
-          button.textContent = 'Copied';
-          setTimeout(() => {
-            button.textContent = 'Copy';
-          }, 1600);
-        } catch {
-          button.textContent = 'Failed';
-          setTimeout(() => {
-            button.textContent = 'Copy';
-          }, 1600);
-        }
-      });
-    });
-  </script>
 </BaseLayout>
