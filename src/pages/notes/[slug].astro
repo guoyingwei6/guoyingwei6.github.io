@@ -19,18 +19,22 @@ const { note } = Astro.props;
 const { Content, headings } = await render(note.entry);
 const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const showToc = tocHeadings.length >= 2;
+const noteLang = /[\u3400-\u9fff]/.test(`${note.title} ${note.entry.body ?? ''}`) ? 'zh-CN' : 'en';
 ---
 
 <BaseLayout
 	title={`${note.title} - Yingwei Guo`}
 	description={note.description}
-	lang="zh-CN"
+	lang="en"
 	wide={true}
 >
 	<div class={showToc ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12 lg:items-start' : ''}>
 		<div class="min-w-0 max-w-[68ch]">
 			<header class="mb-8 border-b border-[var(--border)] pb-5">
-				<h1 class="text-balance text-[26px] font-semibold leading-[1.35] tracking-tight text-[var(--fg)] sm:text-[30px]">
+				<h1
+					lang={noteLang}
+					class="text-balance text-[26px] font-semibold leading-[1.35] tracking-tight text-[var(--fg)] sm:text-[30px]"
+				>
 					{note.title}
 				</h1>
 				<p class="mt-3 text-[13.5px] text-[var(--muted)]">
@@ -44,10 +48,10 @@ const showToc = tocHeadings.length >= 2;
 					data-pagefind-ignore
 				>
 					<summary class="cursor-pointer select-none text-[13.5px] font-medium text-[var(--fg)]">
-						目录
+						Contents
 					</summary>
-					<nav aria-label="文章目录" class="mt-3">
-						<ul class="space-y-1.5 text-[13.5px] leading-[1.5]">
+					<nav aria-label="Table of contents" class="mt-3">
+						<ul lang={noteLang} class="space-y-1.5 text-[13.5px] leading-[1.5]">
 							{tocHeadings.map((h) => (
 								<li class={h.depth === 3 ? 'pl-4' : ''}>
 									<a
@@ -63,7 +67,7 @@ const showToc = tocHeadings.length >= 2;
 				</details>
 			)}
 
-			<article class="note-prose min-w-0">
+			<article class="note-prose min-w-0" lang={noteLang}>
 				<Content />
 			</article>
 
@@ -72,7 +76,7 @@ const showToc = tocHeadings.length >= 2;
 					href="/notes/"
 					class="text-[13.5px] text-[var(--muted)] transition-colors duration-150 hover:text-[var(--fg)]"
 				>
-					← 返回 Notes
+					← All notes
 				</a>
 			</footer>
 		</div>
@@ -82,9 +86,9 @@ const showToc = tocHeadings.length >= 2;
 				class="hidden lg:block lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto"
 				data-pagefind-ignore
 			>
-				<nav aria-label="文章目录">
-					<p class="mb-2.5 text-[13.5px] font-medium text-[var(--fg)]">目录</p>
-					<ul class="space-y-1 border-l border-[var(--border)] text-[13.5px] leading-[1.45]">
+				<nav aria-label="Table of contents">
+					<p class="mb-2.5 text-[13.5px] font-medium text-[var(--fg)]">Contents</p>
+					<ul lang={noteLang} class="space-y-1 border-l border-[var(--border)] text-[13.5px] leading-[1.45]">
 						{tocHeadings.map((h) => (
 							<li>
 								<a

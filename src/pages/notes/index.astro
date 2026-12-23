@@ -8,13 +8,13 @@ const yearGroups = groupNotesByYear(notes);
 
 <BaseLayout
 	title="Notes - Yingwei Guo"
-	description="生物信息学分析、科研工作流与工具笔记。"
-	lang="zh-CN"
+	description="Notes on bioinformatics, research workflows, and technical tooling."
+	lang="en"
 >
 	<header class="mb-8">
 		<h1 class="text-[28px] font-semibold tracking-tight leading-tight text-[var(--fg)]">Notes</h1>
 		<p class="mt-2 text-[16px] leading-[1.7] text-[var(--muted)]">
-			生物信息学分析、科研工作流与工具笔记。
+			Notes on bioinformatics, research workflows, and technical tooling.
 		</p>
 	</header>
 
@@ -31,7 +31,10 @@ const yearGroups = groupNotesByYear(notes);
 								href={`/notes/${note.slug}/`}
 								class="group flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
 							>
-								<span class="min-w-0 text-[16px] leading-[1.6] text-[var(--fg)] transition-colors duration-150 group-hover:text-[var(--accent)]">
+								<span
+									lang={/[\u3400-\u9fff]/.test(note.title) ? 'zh-CN' : undefined}
+									class="min-w-0 text-[16px] leading-[1.6] text-[var(--fg)] transition-colors duration-150 group-hover:text-[var(--accent)]"
+								>
 									{note.title}
 								</span>
 								<time
