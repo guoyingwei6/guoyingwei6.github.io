@@ -18,8 +18,9 @@
 - **字体与排版**：全部通过 `@fontsource` 自托管——正文 `DM Sans Variable` + `Noto Sans SC`，代码块 `Lilex Variable`；支持浅/深主题切换。
 - **Markdown 与科研公式**：
   - 代码高亮：Shiki 构建期浅/深双主题（`github-light` / `github-dark`）；
-  - 数学公式：`remark-math` + `rehype-katex`（`katex ^0.16.47`），并自动给 `.katex-mathml` 标记 `data-pagefind-ignore` 避免公式重复污染搜索摘要；
-  - Obsidian 兼容（`src/lib/obsidian-markdown.mjs`）：将 `note`、`summary`、`tip`、`important`、`warning`、`caution` 六类 Callout（含 `+`/`-` 折叠）转换为语义 HTML，剥离残留的非嵌入 `[[wikilink]]` 为纯文本，并为所有图片补全 `loading="lazy" decoding="async"`。
+  - 数学公式：`remark-math` + `rehype-katex`（`katex ^0.16.47`，`strict: false`），预处理支持 `\(...\)`、`\[...\]`、表格内未转义单竖线 `$P(A|B)$`、`\begin{flalign}`/`eqnarray` 转 `align`、Unicode 数学斜体与不换行/零宽字符清理，并给 `.katex-mathml` 标记 `data-pagefind-ignore`；
+  - Obsidian 兼容（`src/lib/obsidian-markdown.mjs`）：完整支持 Callout 语义色系与别名（`note/info/todo`、`abstract/summary/tldr`、`tip/hint/important`、`success/check/done`、`question/help/faq`、`warning/caution/attention`、`failure/fail/missing/danger/error/bug`、`example`、`quote/cite`，含 `+`/`-` 折叠与嵌套层次）；同篇 `[[#标题]]` / `[[#^block-id]]` 与跨篇已发布笔记 `[[目标|别名]]` 跳转（未发布/私有目标自动退化为纯文本，清理残留本地附件 `![[...]]`）；隐藏 `%%...%%` 注释、渲染 `==高亮==`（含 6 色 emoji 前缀）、解析外链图片尺寸 `![图注|420](url)`、修复任务列表与脚注 `.sr-only` 排版、转义正文非标准尖括号占位符 `<placeholder>`；
+  - Mermaid 流程图：构建期将 ```` ```mermaid ```` 代码块标记为 `[data-mermaid]`，前端仅在页面存在图表时按需动态 `import('mermaid')` 并跟随浅/深主题自动重绘（无图页面 0 额外 Mermaid 下载）。
 - **论文数据解析**：`@citation-js/core` + `@citation-js/plugin-bibtex` 构建期解析 `src/data/publications.bib`（展示标题、作者高亮、`期刊 · 年份 · DOI` 直达链接；页面不渲染 BibTeX 折叠引用框）。
 
 ## 3. 目录结构速查

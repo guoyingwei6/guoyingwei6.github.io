@@ -17,7 +17,9 @@ interface Props {
 
 const { note } = Astro.props;
 const { Content, headings } = await render(note.entry);
-const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const tocHeadings = headings.filter(
+	(h) => (h.depth === 2 || h.depth === 3) && h.slug !== 'footnote-label',
+);
 const showToc = tocHeadings.length >= 2;
 const noteLang = /[\u3400-\u9fff]/.test(`${note.title} ${note.entry.body ?? ''}`) ? 'zh-CN' : 'en';
 ---
@@ -167,5 +169,55 @@ const noteLang = /[\u3400-\u9fff]/.test(`${note.title} ${note.entry.body ?? ''}`
 		}
 		window.addEventListener('scroll', updateFromScroll, { passive: true });
 		updateFromScroll();
+	}
+
+	const mermaidBlocks = Array.from(document.querySelectorAll<HTMLElement>('[data-mermaid]'));
+	if (mermaidBlocks.length > 0) {
+		const sources = mermaidBlocks.map((el) => el.textContent?.trim() ?? '');
+		let renderSeq = 0;
+
+		const renderMermaid = async () => {
+			const seq = ++renderSeq;
+			let mermaid;
+			try {
+				({ default: mermaid } = await import('mermaid'));
+				if (seq !== renderSeq) return;
+				const isDark = document.documentElement.dataset.theme === 'dark';
+				mermaid.initialize({
+					startOnLoad: false,
+					theme: isDark ? 'dark' : 'neutral',
+					securityLevel: 'strict',
+				});
+			} catch {
+				return;
+			}
+
+			for (let i = 0; i < mermaidBlocks.length; i++) {
+				const code = sources[i];
+				if (!code) continue;
+				const el = mermaidBlocks[i];
+				try {
+					const { svg } = await mermaid.render(`mermaid-svg-${seq}-${i}`, code);
+					if (seq !== renderSeq) return;
+					el.innerHTML = svg;
+					el.dataset.rendered = 'true';
+				} catch {
+					if (seq !== renderSeq) return;
+					const pre = document.createElement('pre');
+					pre.className = 'mermaid-source';
+					pre.textContent = code;
+					el.replaceChildren(pre);
+					delete el.dataset.rendered;
+				}
+			}
+		};
+
+		void renderMermaid();
+		new MutationObserver(() => {
+			void renderMermaid();
+		}).observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['data-theme'],
+		});
 	}
 </script>

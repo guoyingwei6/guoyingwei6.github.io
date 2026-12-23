@@ -5,6 +5,7 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import {
   remarkObsidianCompat,
+  remarkMathCompat,
   rehypeExternalImages,
 } from "./src/lib/obsidian-markdown.mjs";
 
@@ -16,6 +17,7 @@ export default defineConfig({
     plugins: [tailwindcss()],
   },
   markdown: {
+    smartypants: false,
     shikiConfig: {
       themes: {
         light: "github-light",
@@ -23,7 +25,7 @@ export default defineConfig({
       },
       wrap: false,
     },
-    remarkPlugins: [remarkObsidianCompat, remarkMath],
-    rehypePlugins: [rehypeKatex, rehypeExternalImages],
+    remarkPlugins: [remarkObsidianCompat, remarkMath, remarkMathCompat],
+    rehypePlugins: [[rehypeKatex, { strict: false }], rehypeExternalImages],
   },
 });

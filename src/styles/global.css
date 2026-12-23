@@ -18,10 +18,21 @@
   --accent: #1e40af;
   --mark-bg: rgba(30, 64, 175, 0.14);
   --callout-note: #1e40af;
+  --callout-abstract: #0e7490;
   --callout-tip: #0f766e;
-  --callout-important: #4338ca;
+  --callout-success: #15803d;
+  --callout-question: #a16207;
   --callout-warning: #b45309;
-  --callout-caution: #b91c1c;
+  --callout-danger: #b91c1c;
+  --callout-example: #6d28d9;
+  --callout-quote: #52525b;
+  --hl-default: rgba(250, 204, 21, 0.34);
+  --hl-red: rgba(248, 113, 113, 0.28);
+  --hl-orange: rgba(251, 146, 60, 0.28);
+  --hl-yellow: rgba(250, 204, 21, 0.38);
+  --hl-green: rgba(74, 222, 128, 0.28);
+  --hl-blue: rgba(96, 165, 250, 0.28);
+  --hl-purple: rgba(192, 132, 252, 0.28);
 
   --font-sans: "DM Sans Variable", "Noto Sans SC", system-ui, -apple-system, sans-serif;
   --font-mono: "Lilex Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -41,10 +52,21 @@ html[data-theme="dark"] {
   --accent: #93c5fd;
   --mark-bg: rgba(147, 197, 253, 0.2);
   --callout-note: #60a5fa;
+  --callout-abstract: #22d3ee;
   --callout-tip: #4d9a94;
-  --callout-important: #9fa8f5;
+  --callout-success: #4ade80;
+  --callout-question: #eab308;
   --callout-warning: #d9a441;
-  --callout-caution: #dc6b6b;
+  --callout-danger: #f87171;
+  --callout-example: #a78bfa;
+  --callout-quote: #9ca3af;
+  --hl-default: rgba(250, 204, 21, 0.24);
+  --hl-red: rgba(248, 113, 113, 0.26);
+  --hl-orange: rgba(251, 146, 60, 0.26);
+  --hl-yellow: rgba(250, 204, 21, 0.28);
+  --hl-green: rgba(74, 222, 128, 0.24);
+  --hl-blue: rgba(96, 165, 250, 0.26);
+  --hl-purple: rgba(192, 132, 252, 0.26);
   color-scheme: dark;
 }
 
@@ -384,21 +406,37 @@ html[data-theme="dark"] .astro-code span {
   color: var(--fg);
 }
 
-.callout-note,
-.callout-summary {
+.callout .callout {
+  margin: 0.75rem 0 0;
+  background-color: color-mix(in srgb, var(--callout-color) 5%, var(--bg));
+}
+
+.callout-note {
   --callout-color: var(--callout-note);
+}
+.callout-abstract {
+  --callout-color: var(--callout-abstract);
 }
 .callout-tip {
   --callout-color: var(--callout-tip);
 }
-.callout-important {
-  --callout-color: var(--callout-important);
+.callout-success {
+  --callout-color: var(--callout-success);
+}
+.callout-question {
+  --callout-color: var(--callout-question);
 }
 .callout-warning {
   --callout-color: var(--callout-warning);
 }
-.callout-caution {
-  --callout-color: var(--callout-caution);
+.callout-danger {
+  --callout-color: var(--callout-danger);
+}
+.callout-example {
+  --callout-color: var(--callout-example);
+}
+.callout-quote {
+  --callout-color: var(--callout-quote);
 }
 
 .callout-title {
@@ -407,6 +445,10 @@ html[data-theme="dark"] .astro-code span {
   font-weight: 600;
   color: var(--callout-color);
   line-height: 1.4;
+}
+
+.callout > .callout-title:last-child {
+  margin-bottom: 0 !important;
 }
 
 .callout > summary.callout-title {
@@ -423,6 +465,89 @@ html[data-theme="dark"] .astro-code span {
 .callout > ul:last-child,
 .callout > ol:last-child {
   margin-bottom: 0;
+}
+
+/* Obsidian highlights */
+.note-prose mark {
+  background-color: var(--hl-default);
+  color: inherit;
+  padding: 0.05em 0.2em;
+  border-radius: 0.2rem;
+}
+.note-prose mark.mark-red {
+  background-color: var(--hl-red);
+}
+.note-prose mark.mark-orange {
+  background-color: var(--hl-orange);
+}
+.note-prose mark.mark-yellow {
+  background-color: var(--hl-yellow);
+}
+.note-prose mark.mark-green {
+  background-color: var(--hl-green);
+}
+.note-prose mark.mark-blue {
+  background-color: var(--hl-blue);
+}
+.note-prose mark.mark-purple {
+  background-color: var(--hl-purple);
+}
+
+/* GFM task lists */
+.note-prose li.task-list-item {
+  list-style-type: none;
+  margin-left: -1.15rem;
+}
+.note-prose .task-list-item input[type="checkbox"] {
+  margin-right: 0.45rem;
+  vertical-align: -0.1em;
+  accent-color: var(--accent);
+}
+
+/* GFM footnotes */
+.note-prose .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+.note-prose section.footnotes {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-meta);
+  color: var(--muted);
+}
+.note-prose section.footnotes ol {
+  margin: 0.5rem 0 0;
+}
+
+/* Lazy Mermaid diagrams */
+.note-prose .mermaid-block {
+  margin: 1.5rem 0;
+  overflow-x: auto;
+  text-align: center;
+}
+.note-prose .mermaid-block[data-rendered="true"] svg {
+  max-width: 100%;
+  height: auto;
+  display: inline-block;
+}
+.note-prose .mermaid-source {
+  margin: 0;
+  text-align: left;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 1rem 1.125rem;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  overflow-x: auto;
 }
 
 /* Search dialog */
