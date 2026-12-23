@@ -6,7 +6,7 @@
 
 | 站点 | 地址 | 仓库 / 部署 | 定位 |
 | :--- | :--- | :--- | :--- |
-| 学术主页与技术笔记 | `https://academic.guoyingwei.top` | `guoyingwei6/guoyingwei6.github.io`（Cloudflare Pages） | 英文学术简介、`Publications`、中文生信/科研工作流 `Notes` |
+| 学术主页与技术笔记 | `https://academic.guoyingwei.top` | `guoyingwei6/guoyingwei6.github.io`（Cloudflare Pages） | 英文站点主体（学术简介、首页最新 5 篇 `Recent publications`、全量 `Publications`），`Notes` 保留原稿中/英原生语言 |
 | 生活随笔 | `https://moireblog.guoyingwei.top` | `guoyingwei6/moire-blog` | Apple Notes 直出随笔（仅在本站页脚低调用 `Jottings` 互链） |
 | 摄影展廊 | `https://photos.guoyingwei.top` | 独立站点 | 个人摄影（仅在本站页脚低调用 `Photos` 互链） |
 | 碎片闪念 | `https://moires.guoyingwei.top` | `guoyingwei6/moire` | 短句与临时灵感缓冲，不与学术站互链 |
@@ -17,17 +17,18 @@
 - **全站搜索**：Pagefind `^1.6.0`（构建期执行 `--force-language zh` 生成统一中英全文索引）；按 `/` 或 `Cmd/Ctrl + K` 弹出，按需懒加载 `/pagefind/pagefind.js`。
 - **字体与排版**：全部通过 `@fontsource` 自托管——正文 `DM Sans Variable` + `Noto Sans SC`，代码块 `Lilex Variable`；支持浅/深主题切换。
 - **Markdown 与科研公式**：
+  - Markdown 解析配置：`smartypants: false`（避免生信 CLI 参数与含 `--` 文件名的双链被改写为破折号）；
   - 代码高亮：Shiki 构建期浅/深双主题（`github-light` / `github-dark`）；
   - 数学公式：`remark-math` + `rehype-katex`（`katex ^0.16.47`，`strict: false`），预处理支持 `\(...\)`、`\[...\]`、表格内未转义单竖线 `$P(A|B)$`、`\begin{flalign}`/`eqnarray` 转 `align`、Unicode 数学斜体与不换行/零宽字符清理，并给 `.katex-mathml` 标记 `data-pagefind-ignore`；
   - Obsidian 兼容（`src/lib/obsidian-markdown.mjs`）：完整支持 Callout 语义色系与别名（`note/info/todo`、`abstract/summary/tldr`、`tip/hint/important`、`success/check/done`、`question/help/faq`、`warning/caution/attention`、`failure/fail/missing/danger/error/bug`、`example`、`quote/cite`，含 `+`/`-` 折叠与嵌套层次）；同篇 `[[#标题]]` / `[[#^block-id]]` 与跨篇已发布笔记 `[[目标|别名]]` 跳转（未发布/私有目标自动退化为纯文本，清理残留本地附件 `![[...]]`）；隐藏 `%%...%%` 注释、渲染 `==高亮==`（含 6 色 emoji 前缀）、解析外链图片尺寸 `![图注|420](url)`、修复任务列表与脚注 `.sr-only` 排版、转义正文非标准尖括号占位符 `<placeholder>`；
-  - Mermaid 流程图：构建期将 ```` ```mermaid ```` 代码块标记为 `[data-mermaid]`，前端仅在页面存在图表时按需动态 `import('mermaid')` 并跟随浅/深主题自动重绘（无图页面 0 额外 Mermaid 下载）。
+  - Mermaid 流程图（`mermaid ^13.0.0`）：构建期将 ```` ```mermaid ```` 代码块标记为 `[data-mermaid]`，前端仅在页面存在图表时按需动态 `import('mermaid')` 并跟随浅/深主题自动重绘（无图页面 0 额外 Mermaid 下载）。
 - **论文数据解析**：`@citation-js/core` + `@citation-js/plugin-bibtex` 构建期解析 `src/data/publications.bib`（展示标题、作者高亮、`期刊 · 年份 · DOI` 直达链接；页面不渲染 BibTeX 折叠引用框）。
 
 ## 3. 目录结构速查
 
 ```text
 .
-├── astro.config.mjs                 # Astro 配置（按 CF_PAGES 自动切换 site URL）
+├── astro.config.mjs                 # Astro 配置（CF_PAGES 切换 site、smartypants: false）
 ├── package.json                     # 依赖与构建脚本（锁定 pnpm@10.6.5）
 ├── pnpm-lock.yaml
 ├── public/
@@ -44,7 +45,7 @@
     │   ├── Header.astro             # 顶部导航、主题切换与搜索按钮
     │   ├── Footer.astro             # 页脚（Jottings · Photos）
     │   └── SearchModal.astro        # Pagefind 按需加载搜索弹窗
-    ├── content.config.ts            # notes 集合 schema 与完整文件名 generateId
+    ├── content.config.ts            # notes 集合 schema、generateId 与跨篇双链 manifest 摘要
     ├── content/notes/               # Markdown 笔记原稿（Enveloppe 固定投递目录）
     ├── data/
     │   ├── profile.ts               # 姓名、简介、履历与外部链接（含 Google Scholar）
@@ -54,13 +55,13 @@
     ├── lib/
     │   ├── notes.ts                 # 标题前缀剥离、UTC+8 日期回退、FNV-1a 短码与年份分组
     │   ├── publications.ts          # BibTeX 解析、排序与年份分组
-    │   └── obsidian-markdown.mjs    # Callout / wikilink / 图片懒加载插件
+    │   └── obsidian-markdown.mjs    # Obsidian 预处理、Callout / 双链 / 公式兼容 / HTML 安全清洗
     ├── pages/
-    │   ├── index.astro              # 英文首页
+    │   ├── index.astro              # 英文首页（含最新 5 篇 Recent publications）
     │   ├── publications.astro       # 英文 Publications 全列表（按年份分组）
     │   ├── notes/
-    │   │   ├── index.astro          # 中文 Notes 平铺列表（仅按年份分组）
-    │   │   └── [slug].astro         # 单篇 Note 页面与自动目录 TOC
+    │   │   ├── index.astro          # 英文站点壳 + 原生语言 Notes 平铺列表（仅按年份分组）
+    │   │   └── [slug].astro         # 英文站点壳 + 原生语言正文、自动 TOC 与按需 Mermaid
     │   └── 404.astro
     └── styles/global.css            # 全局 CSS 变量、浅深主题与正文样式
 ```
@@ -335,6 +336,7 @@ await sharp("/path/to/your-photo.jpg")
 
 ### 7.4 Notes 解析与路由规则
 
+- **语言约定**：站点界面壳统一为英文（导航、搜索、副标题、`Contents`、`← All notes` 等），笔记标题与正文保持原稿自身语言（含中文内容自动标记 `lang="zh-CN"` 匹配中文字形，纯英文笔记标记 `lang="en"`）。
 - **极简平铺布局**：跨目录统一投递到 `src/content/notes/`，`/notes/` 页面不设主题分类筛选与标签，仅按**年份分组**并显示「左标题 + 右侧东八区日期」。
 - **标题提取**：优先取 frontmatter `title`，缺省取文件名（不含 `.md`）；若包含全角竖线 `｜`，自动剥离首个 `｜` 及其前缀以保持展示标题统一。
 - **日期回退链（东八区 UTC+8）**：按 `date → mp_publish_date → created → updated` 顺序跳过空缺/空白、`null` 或无法解析的字段（字符串日期会校验真实日历日期，拒绝 `2026-02-30` 与 `"2026-02-30 12:00"` 等静默跨月进位；注：YAML 中未加引号的裸日期会由 YAML 解析器先行按 `Date` 解析，非标准格式或需严格校验时建议使用标准 `YYYY-MM-DD`），取**第一个有效日期**；四项均无有效日期时直接报错阻断构建（附各非空字段失败原因），不会回退到构建当天时间。
