@@ -9,7 +9,7 @@ import {
 } from "./src/lib/obsidian-markdown.mjs";
 
 export default defineConfig({
-  site: "https://guoyingwei6.github.io",
+  site: process.env.CF_PAGES ? "https://academic.guoyingwei.top" : "https://guoyingwei6.github.io",
   output: "static",
   integrations: [sitemap()],
   vite: {
