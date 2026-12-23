@@ -1,6 +1,7 @@
 ---
 mp_status: published
 mp_publish_date: 2026-09-02
+site_publish: true
 ---
 
 在做群体遗传学或 GWAS 分析时，把 **VCF 转换为 PLINK 格式（.bed/.bim/.fam）** 是家常便饭。

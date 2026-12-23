@@ -46,6 +46,18 @@ function formatShanghaiDate(date: Date): { dateStr: string; yyyymmdd: string; ye
 	};
 }
 
+function isValidCalendarDate(yStr: string, mStr: string, dStr: string): boolean {
+	const y = Number(yStr);
+	const m = Number(mStr);
+	const d = Number(dStr);
+	const check = new Date(Date.UTC(y, m - 1, d));
+	return (
+		check.getUTCFullYear() === y &&
+		check.getUTCMonth() === m - 1 &&
+		check.getUTCDate() === d
+	);
+}
+
 function parseDateValue(
 	value: unknown,
 	field: string,
@@ -68,15 +80,7 @@ function parseDateValue(
 	const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
 	if (dateOnlyMatch) {
 		const [, yStr, mStr, dStr] = dateOnlyMatch;
-		const y = Number(yStr);
-		const m = Number(mStr);
-		const d = Number(dStr);
-		const check = new Date(Date.UTC(y, m - 1, d));
-		if (
-			check.getUTCFullYear() !== y ||
-			check.getUTCMonth() !== m - 1 ||
-			check.getUTCDate() !== d
-		) {
+		if (!isValidCalendarDate(yStr, mStr, dStr)) {
 			throw new Error(`Invalid calendar date "${trimmed}" in "${field}" for note "${entryId}"`);
 		}
 		const date = new Date(`${yStr}-${mStr}-${dStr}T00:00:00+08:00`);
@@ -84,7 +88,7 @@ function parseDateValue(
 			date,
 			dateStr: `${yStr}-${mStr}-${dStr}`,
 			yyyymmdd: `${yStr}${mStr}${dStr}`,
-			year: y,
+			year: Number(yStr),
 		};
 	}
 
@@ -97,6 +101,10 @@ function parseDateValue(
 	}
 
 	const [, dPart, tPart, tzPart] = dateTimeMatch;
+	const [yStr, mStr, dStr] = dPart.split('-');
+	if (!isValidCalendarDate(yStr, mStr, dStr)) {
+		throw new Error(`Invalid calendar date "${trimmed}" in "${field}" for note "${entryId}"`);
+	}
 	const isoCandidate = `${dPart}T${tPart}${tzPart ?? '+08:00'}`;
 	const parsed = new Date(isoCandidate);
 	if (Number.isNaN(parsed.getTime())) {
@@ -109,13 +117,20 @@ function resolveNoteDate(
 	entry: CollectionEntry<'notes'>,
 ): { date: Date; dateStr: string; yyyymmdd: string; year: number } {
 	const data = entry.data as Record<string, unknown>;
+	const errors: string[] = [];
 	for (const field of DATE_FIELDS) {
 		const value = data[field];
 		if (value === undefined || value === null) continue;
-		return parseDateValue(value, field, entry.id);
+		if (typeof value === 'string' && value.trim().length === 0) continue;
+		try {
+			return parseDateValue(value, field, entry.id);
+		} catch (err) {
+			errors.push(err instanceof Error ? err.message : String(err));
+		}
 	}
+	const detail = errors.length > 0 ? ` Errors: ${errors.join('; ')}` : '';
 	throw new Error(
-		`Missing valid date for note "${entry.id}". Provide at least one of: ${DATE_FIELDS.join(', ')}.`,
+		`Missing valid date for note "${entry.id}". Provide at least one valid value in: ${DATE_FIELDS.join(', ')}.${detail}`,
 	);
 }
 
@@ -144,8 +159,8 @@ function resolveSlug(
 	entry: CollectionEntry<'notes'>,
 	yyyymmdd: string,
 	basenameWithoutExt: string,
-): string {
-	if (entry.data.slug !== undefined) {
+): { slug: string; isCustom: boolean } {
+	if (typeof entry.data.slug === 'string') {
 		const candidate = entry.data.slug.trim();
 		if (candidate.length > 0) {
 			if (candidate === '.' || candidate.includes('..') || !/^[a-zA-Z0-9._-]+$/.test(candidate)) {
@@ -153,28 +168,38 @@ function resolveSlug(
 					`Invalid frontmatter slug "${candidate}" for note "${entry.id}": only letters, digits, ".", "_", and "-" are allowed (no "..", "?", "#", "/", or spaces).`,
 				);
 			}
-			return candidate;
+			return { slug: candidate, isCustom: true };
 		}
 	}
-	return `${yyyymmdd}-${fnv1a6(basenameWithoutExt)}`;
+	return { slug: `${yyyymmdd}-${fnv1a6(basenameWithoutExt)}`, isCustom: false };
 }
 
 export async function getAllNotes(): Promise<NoteItem[]> {
 	const entries = await getCollection('notes');
+	const sortedEntries = [...entries].sort((a, b) => a.id.localeCompare(b.id));
 	const seenIds = new Set<string>();
 	const seenSlugs = new Map<string, string>();
 	const items: NoteItem[] = [];
 
-	for (const entry of entries) {
+	for (const entry of sortedEntries) {
 		if (seenIds.has(entry.id)) {
 			throw new Error(`Duplicate note entry.id detected: "${entry.id}"`);
 		}
 		seenIds.add(entry.id);
 
+		const publishFlag = entry.data.site_publish;
+		if (publishFlag === false || (typeof publishFlag === 'string' && publishFlag.trim().toLowerCase() === 'false')) {
+			continue;
+		}
+
 		const basenameWithoutExt = entry.id.split('/').pop() ?? entry.id;
 		const { date, dateStr, yyyymmdd, year } = resolveNoteDate(entry);
 		const { rawTitle, title } = resolveTitle(entry, basenameWithoutExt);
-		const slug = resolveSlug(entry, yyyymmdd, basenameWithoutExt);
+		let { slug, isCustom } = resolveSlug(entry, yyyymmdd, basenameWithoutExt);
+
+		if (!isCustom && seenSlugs.has(slug)) {
+			slug = `${yyyymmdd}-${fnv1a6(entry.id)}`;
+		}
 
 		const prevId = seenSlugs.get(slug);
 		if (prevId !== undefined) {

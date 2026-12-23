@@ -10,15 +10,15 @@ const notes = defineCollection({
 	}),
 	schema: z
 		.object({
-			title: z.string().optional(),
-			slug: z.string().optional(),
-			date: z.union([z.string(), z.date()]).optional(),
-			mp_publish_date: z.union([z.string(), z.date()]).optional(),
-			created: z.union([z.string(), z.date()]).optional(),
-			updated: z.union([z.string(), z.date()]).optional(),
-			mp_status: z.string().optional(),
-			site_publish: z.union([z.boolean(), z.string()]).optional(),
-			description: z.string().optional(),
+			title: z.string().nullable().optional(),
+			slug: z.string().nullable().optional(),
+			date: z.union([z.string(), z.date()]).nullable().optional(),
+			mp_publish_date: z.union([z.string(), z.date()]).nullable().optional(),
+			created: z.union([z.string(), z.date()]).nullable().optional(),
+			updated: z.union([z.string(), z.date()]).nullable().optional(),
+			mp_status: z.string().nullable().optional(),
+			site_publish: z.union([z.boolean(), z.string()]).nullable().optional(),
+			description: z.string().nullable().optional(),
 		})
 		.passthrough(),
 });

@@ -3,6 +3,7 @@ created: 2026-09-08
 updated: 2026-09-17
 mp_status: published
 mp_publish_date: 2026-09-17
+site_publish: true
 ---
 
 做群体基因组或者整合多组学数据时，样本重复是个绕不过去的问题。

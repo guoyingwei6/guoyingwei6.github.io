@@ -69,7 +69,7 @@
 ### 环境要求
 
 - **Git**
-- **Node.js**：推荐 `22.22.2` 或 `24` LTS（当前锁文件中 `sitemap@10.0.0` 要求 Node.js `>= 22.22.1`，`undici@8.14.1` 要求 `>= 22.19.0`，Astro 6 自身要求 `>= 22.12.0`）
+- **Node.js**：推荐 `22.22.2` 或 `24` LTS（`package.json` 已声明 `"engines": { "node": ">=22.22.1" }`；当前锁文件中 `sitemap@10.0.0` 要求 Node.js `>= 22.22.1`，`undici@8.14.1` 要求 `>= 22.19.0`，Astro 6 自身要求 `>= 22.12.0`）
 - **pnpm**：锁定 `10.6.5`（见 `package.json` 的 `packageManager` 字段）
 
 ### 安装与启动
@@ -129,10 +129,10 @@ pnpm preview
 
 - `.github/workflows/deploy.yml` 的 `build` 和 `deploy` 两个 job 均设置了：
   ```yaml
-  if: ${{ !github.event.repository.private }}
+  if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
   ```
-- 仓库为 **Private** 时（无论 GitHub Free 还是 Pro 档位），上述条件只检查仓库私有状态，推送到 `main` 会自动 `skipped`，不消耗 Actions 分钟数也不会发送失败通知。
-- 日后若切回 **Public**，并在仓库 `Settings → Pages → Build and deployment → Source` 选择 **GitHub Actions**，无需改动代码即可恢复 `https://guoyingwei6.github.io` 双端同步部署（若升级 GitHub Pro 后仍想保持 Private 同时启用 GitHub Pages，需手动移除或调整上述 `if` 条件）。
+- 仓库为 **Private** 时，日常 `push` 到 `main` 会自动 `skipped`，不消耗 Actions 分钟数也不会发送失败通知；若日后升级 GitHub Pro 且仍保持 Private，可直接通过 Actions 页面手动触发（`workflow_dispatch`）完成部署。
+- 若切回 **Public**，并在仓库 `Settings → Pages → Build and deployment → Source` 选择 **GitHub Actions**，无需改动代码即可恢复 `https://guoyingwei6.github.io` 自动双端同步部署。
 
 ## 6. 新电脑 Obsidian 一键发布复刻（Enveloppe）
 
@@ -178,9 +178,9 @@ pnpm preview
     "rateLimit": 5000
   },
   "upload": {
-    "behavior": "fixed",
+    "behavior": "obsidian",
     "defaultName": "src/content/notes",
-    "rootFolder": "",
+    "rootFolder": "src/content/notes",
     "yamlFolderKey": "",
     "frontmatterTitle": {
       "enable": false,
@@ -190,8 +190,10 @@ pnpm preview
     "replacePath": [],
     "autoclean": {
       "includeAttachments": false,
-      "enable": false,
-      "excluded": []
+      "enable": true,
+      "excluded": [
+        "/^(?!src\\/content\\/notes\\/.+\\.md$).*/"
+      ]
     },
     "folderNote": {
       "enable": false,
@@ -268,7 +270,9 @@ pnpm preview
 }
 ```
 
-> 说明：`tokenSecret` 保存的是 Obsidian 内置 SecretStorage 的 **Secret 名称**（而非明文 Token 本身），留空后请在步骤 6.3 通过插件界面创建或选择；安全开关已设 `autoclean.enable: false`（防止误删仓库里其他笔记）、`conversion.dataview: false`、`embed.attachments: false`、`embed.notes: false`、`sendSimpleLinks: false`，并通过 `excludedFolder` 屏蔽未公开项目与记忆目录。
+> 说明：`tokenSecret` 保存的是 Obsidian 内置 SecretStorage 的 **Secret 名称**（而非明文 Token 本身），留空后请在步骤 6.3 通过插件界面创建或选择；`behavior: "obsidian"` 会把笔记按库内原目录结构镜像到 `src/content/notes/<原目录>/<文件名>.md`（隔离跨目录同名冲突，前端 `/notes/` 依然平铺不设分类）。`rootFolder: "src/content/notes"` 与 `autoclean.excluded` 正则共同将清理范围严格锁定在 `src/content/notes/**/*.md`（即使单篇笔记 frontmatter 覆盖 `behavior: yaml`，也不会触碰根目录 `README.md` 或其他代码文件）。其他安全开关保持 `conversion.dataview: false`、`embed.attachments: false`、`embed.notes: false`、`sendSimpleLinks: false`，并通过 `excludedFolder` 屏蔽未公开项目与记忆目录。
+>
+> **多设备同步提醒**：Enveloppe 的 `autoclean` 在**单篇上传**时同样会按本机当前具备 `site_publish: true` 的笔记计算保留列表。因此，**换新电脑首次执行上传或清理前，必须先等 Obsidian 同步（EasySync / iCloud）完成全库拉取与属性索引**，避免误删远端已有文章。
 
 ### 6.3 申请最小权限 GitHub Token
 
@@ -283,11 +287,13 @@ pnpm preview
 ### 6.4 日常发布一篇新 Note
 
 1. 图片统一使用图床外链（如 PicList 上传后的 `https://...`），避免依赖本地附件路径。
-2. **确保待发布文件名跨目录唯一**：由于采用扁平投递（`behavior: "fixed"` 且关闭 `frontmatterTitle` 重命名），不同目录下的同名 `.md`（如 `02.Areas/分析记录.md` 与 `03.Resources/分析记录.md`）都会投递到 `src/content/notes/分析记录.md`，后发布者会直接覆盖先发布者，Astro 自身的重复 slug 检查无法拦截这种上传期覆盖。
-3. 在笔记属性中勾选 **`site_publish`**（确保至少具备 `date`、`mp_publish_date`、`created`、`updated` 四者之一，且排在最前面的非空日期字段格式合法）。
+2. **目录镜像防同名冲突**：Enveloppe 已设 `behavior: "obsidian"`，不同目录下的同名笔记会分别投递到 `src/content/notes/<各自目录>/<文件名>.md`，不再互相覆盖（前端页面仍按年份平铺展示，不显示目录或分类）。
+3. 在笔记属性中勾选 **`site_publish`**（确保至少具备 `date`、`mp_publish_date`、`created`、`updated` 四者之一的有效日期）。
 4. 右键该笔记选择 **`Upload <文件名> to DEFAULT`**（或按 `Cmd/Ctrl + P` 执行 **`Enveloppe: Upload single current active note`**）。
 5. 插件自动向 `main` 提交并 squash 合并 PR，Cloudflare Pages 会在约 1 分钟内自动完成构建上线。
-6. **撤稿方式**：Astro 会收录 `src/content/notes/` 下的**全部** Markdown（不按 `site_publish` 过滤），且 Enveloppe 已关闭 `autoclean`。因此取消勾选 `site_publish`、删除本地原稿或移入排除目录都**不会**撤下线上页面；如需撤稿，须手动删除仓库中对应的 `src/content/notes/<文件名>.md` 并推送以触发重建。
+6. **撤稿方式**：
+   - 在 Obsidian 中取消勾选 `site_publish` 后，插件的 `isShared()` 会拒绝单篇上传该文；请按 `Cmd/Ctrl + P` 执行 **`Enveloppe: Purge depublished and deleted files`** 立即清理远端 `src/content/notes/` 中的旧副本（也可在下次上传任意其他 `site_publish: true` 笔记时由 `autoclean` 顺带清理）；
+   - 若直接在 Git 仓库中将某个文件的 frontmatter 改为 `site_publish: false`，Astro 构建期（`src/lib/notes.ts`）会直接过滤跳过该篇，不生成页面与搜索索引。
 
 ## 7. 日常内容维护
 
@@ -330,19 +336,20 @@ await sharp("/path/to/your-photo.jpg")
 
 - **极简平铺布局**：跨目录统一投递到 `src/content/notes/`，`/notes/` 页面不设主题分类筛选与标签，仅按**年份分组**并显示「左标题 + 右侧东八区日期」。
 - **标题提取**：优先取 frontmatter `title`，缺省取文件名（不含 `.md`）；若包含全角竖线 `｜`，自动剥离首个 `｜` 及其前缀以保持展示标题统一。
-- **日期回退链（东八区 UTC+8）**：按 `date → mp_publish_date → created → updated` 顺序取**第一个非空缺字段**并立即解析（若该字段格式非法会直接报错阻断构建，**不会**继续回退到后面的字段）；四项全部缺失时同样直接报错阻断构建，不会回退到构建当天时间。
-- **确定性 URL 路由**：默认生成 `/notes/YYYYMMDD-<6位FNV1a-base36短码>/`（如 `/notes/20260726-9twm4n/`），基于文件名 NFC 归一化计算，中文和英文标题统一；如需自定义，可在 frontmatter 显式填写 `slug`（首尾空格会被裁剪；空字符串改用自动生成的短码；仅允许 ASCII 英文字母、数字、`.`、`_`、`-`，禁止单独 `.`、`..` 与空格）。
+- **日期回退链（东八区 UTC+8）**：按 `date → mp_publish_date → created → updated` 顺序跳过空缺/空白、`null` 或无法解析的字段（字符串日期会校验真实日历日期，拒绝 `2026-02-30` 与 `"2026-02-30 12:00"` 等静默跨月进位；注：YAML 中未加引号的裸日期会由 YAML 解析器先行按 `Date` 解析，非标准格式或需严格校验时建议使用标准 `YYYY-MM-DD`），取**第一个有效日期**；四项均无有效日期时直接报错阻断构建（附各非空字段失败原因），不会回退到构建当天时间。
+- **发布开关过滤**：`src/lib/notes.ts` 会在构建期自动跳过 `site_publish: false`（或 `"false"`）的笔记；未显式填写 `site_publish` 的既有 `.md` 仍按默认收录处理。
+- **确定性 URL 路由**：默认生成 `/notes/YYYYMMDD-<6位FNV1a-base36短码>/`（如 `/notes/20260726-9twm4n/`），基于文件名 NFC 归一化计算，中文和英文标题统一；跨目录同名且同日发布的笔记会自动退回按相对路径生成 6 位短码消歧（按 `entry.id` 排序确保结果稳定）。如需自定义，可在 frontmatter 显式填写 `slug`（首尾空格会被裁剪；空字符串改用自动生成的短码；仅允许 ASCII 英文字母、数字、`.`、`_`、`-`，禁止单独 `.`、`..` 与空格）。
 
 ## 8. 常见问题排障（FAQ）
 
 | 现象 | 原因与处理 |
 | :--- | :--- |
 | `pnpm dev` 里搜索弹窗提示索引不可用 | Pagefind 仅在 `pnpm build` 阶段生成 `/pagefind/`；改用 `pnpm build && pnpm preview` 测试搜索 |
-| 构建报错 `Missing valid date for note ...` | 该篇 Markdown 的 `date`、`mp_publish_date`、`created`、`updated` **四个字段全部缺失**，补齐其一即可 |
-| 取消勾选 `site_publish` 后网页依然显示该文章 | 预期行为：Astro 收录投递目录全部 `.md` 且插件关闭自动清理；需从仓库 `src/content/notes/` 删除对应文件并推送 |
+| 构建报错 `Missing valid date for note ...` | 该篇 Markdown 的 `date`、`mp_publish_date`、`created`、`updated` **四个日期字段全部缺失、为空或均为无法解析的非法日期**，补齐其一有效日期即可 |
+| 取消勾选 `site_publish` 后网页依然显示该文章 | 取消勾选后插件 `isShared()` 会拒绝单篇上传该文；请在 Obsidian 执行 **`Enveloppe: Purge depublished and deleted files`** 立即清理远端旧副本（或在下次上传其他 `site_publish: true` 笔记时由 `autoclean` 顺带清理）。直接改 Git 仓库时设为 `site_publish: false` 会在构建期跳过隐藏 |
 | 构建报错 `Duplicate BibTeX citation key` | 手动向 `src/data/publications.bib` 粘贴了重复 key；改写其中一个 key（如加 `_2`） |
 | 新电脑 Obsidian 点 `+ 添加笔记属性` 看不到 `site_publish` 复选框 | 检查活跃配置目录下的 `types.json` 是否已写入 `"site_publish": "checkbox"`，重启 Obsidian 或重新加载窗口 |
-| 私有仓库推送后 GitHub Actions 里 `Deploy Astro site to GitHub Pages` 显示 `skipped` | 预期行为：工作流配置了 `!github.event.repository.private`，私有仓库自动跳过（无论 Free/Pro 档位）；线上请访问 `https://academic.guoyingwei.top` |
+| 私有仓库推送后 GitHub Actions 里 `Deploy Astro site to GitHub Pages` 显示 `skipped` | 预期行为：工作流配置了 `!github.event.repository.private \|\| github.event_name == 'workflow_dispatch'`，私有仓库 `push` 自动跳过（Pro 私有仓可手动触发）；线上主力请访问 `https://academic.guoyingwei.top` |
 | 本地跑 `node scripts/sync-publications.mjs` 报 `unable to get local issuer certificate` | 本机开启了自签代理 CA；临时加 `node --use-openssl-ca --use-env-proxy scripts/sync-publications.mjs --dry-run` 执行即可 |
 | 刚绑定新域名后浏览器报 `ERR_EMPTY_RESPONSE` 或 `NXDOMAIN` | DNS 提前查询触发了 SOA 负缓存（`1800` 秒）；确认 DNS 记录已生效并等待负缓存过期（或刷新对应 DNS 缓存） |
 

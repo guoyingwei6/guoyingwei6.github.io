@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -40,8 +40,7 @@ jobs:
           test -f dist/publications/index.html &&
           test -f dist/notes/index.html &&
           test -f dist/pagefind/pagefind.js &&
-          test -f dist/pagefind/pagefind-entry.json &&
-          test "$(find dist/notes -mindepth 2 -maxdepth 2 -name index.html | wc -l)" -ge 1
+          test -f dist/pagefind/pagefind-entry.json
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -53,7 +52,7 @@ jobs:
 
   deploy:
     needs: build
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

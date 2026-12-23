@@ -1,6 +1,7 @@
 ---
 mp_status: published
 mp_publish_date: 2026-07-26
+site_publish: true
 ---
 
 

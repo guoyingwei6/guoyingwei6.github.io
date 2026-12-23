@@ -1,6 +1,7 @@
 ---
 mp_status: published
 mp_publish_date: 2026-06-13
+site_publish: true
 ---
 很多人第一次用 AI 写论文，都会经历一个小小的幻灭。
 
