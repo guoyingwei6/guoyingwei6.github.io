@@ -26,7 +26,7 @@ export const profile: Profile = {
     { label: 'ORCID', href: 'https://orcid.org/0000-0003-4236-0111', external: true },
     { label: 'GitHub', href: 'https://github.com/guoyingwei6', external: true },
   ],
-  // googleScholarUrl: 'https://scholar.google.com/citations?user=...',
+  googleScholarUrl: 'https://scholar.google.com/citations?user=bEdvoI0AAAAJ&hl=en',
   experience: [
     'Postdoctoral Researcher, Institute of Animal Science, Chinese Academy of Agricultural Sciences (CAAS), Beijing',
     'Ph.D. in Animal Genetics, Breeding and Reproduction, Northwest A&F University, Yangling',
