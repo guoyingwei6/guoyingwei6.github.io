@@ -5,7 +5,6 @@ export interface NoteItem {
 	slug: string;
 	title: string;
 	rawTitle: string;
-	category?: string;
 	description?: string;
 	date: Date;
 	dateStr: string;
@@ -120,10 +119,9 @@ function resolveNoteDate(
 	);
 }
 
-function resolveTitleAndCategory(entry: CollectionEntry<'notes'>, basenameWithoutExt: string): {
+function resolveTitle(entry: CollectionEntry<'notes'>, basenameWithoutExt: string): {
 	rawTitle: string;
 	title: string;
-	category?: string;
 } {
 	const rawTitle =
 		typeof entry.data.title === 'string' && entry.data.title.trim().length > 0
@@ -132,12 +130,11 @@ function resolveTitleAndCategory(entry: CollectionEntry<'notes'>, basenameWithou
 
 	const sepIndex = rawTitle.indexOf('｜');
 	if (sepIndex >= 0) {
-		const category = rawTitle.slice(0, sepIndex).trim() || undefined;
 		const title = rawTitle.slice(sepIndex + 1).trim();
 		if (!title) {
 			throw new Error(`Empty display title after "｜" for note "${entry.id}"`);
 		}
-		return { rawTitle, title, category };
+		return { rawTitle, title };
 	}
 
 	return { rawTitle, title: rawTitle };
@@ -176,7 +173,7 @@ export async function getAllNotes(): Promise<NoteItem[]> {
 
 		const basenameWithoutExt = entry.id.split('/').pop() ?? entry.id;
 		const { date, dateStr, yyyymmdd, year } = resolveNoteDate(entry);
-		const { rawTitle, title, category } = resolveTitleAndCategory(entry, basenameWithoutExt);
+		const { rawTitle, title } = resolveTitle(entry, basenameWithoutExt);
 		const slug = resolveSlug(entry, yyyymmdd, basenameWithoutExt);
 
 		const prevId = seenSlugs.get(slug);
@@ -197,7 +194,6 @@ export async function getAllNotes(): Promise<NoteItem[]> {
 			slug,
 			title,
 			rawTitle,
-			category,
 			description,
 			date,
 			dateStr,
@@ -226,12 +222,4 @@ export function groupNotesByYear(notes: NoteItem[]): Array<{ year: number; notes
 	return Array.from(groups.entries())
 		.sort(([a], [b]) => b - a)
 		.map(([year, groupNotes]) => ({ year, notes: groupNotes }));
-}
-
-export function getNoteCategories(notes: NoteItem[]): string[] {
-	const categories = new Set<string>();
-	for (const note of notes) {
-		if (note.category) categories.add(note.category);
-	}
-	return Array.from(categories).sort((a, b) => a.localeCompare(b, 'zh-CN'));
 }
