@@ -1,6 +1,6 @@
-# Yingwei Guo — Academic Homepage & Technical Notes
+# Academic Homepage & Technical Notes
 
-Minimalist static academic homepage and technical notes site, live at [academic.guoyingwei.top](https://academic.guoyingwei.top).
+Minimalist static academic homepage and technical notes site built with Astro.
 
 ## Features
 
@@ -43,7 +43,7 @@ pnpm preview  # Preview the production build locally (with search)
 
 - **Profile & Publications**: Edit `src/data/profile.ts` and `src/data/publications.bib` (or run `node scripts/sync-publications.mjs --dry-run` to check for new DOIs).
 - **Notes**: Add Markdown files under `src/content/notes/` with a valid date (`date`, `mp_publish_date`, `created`, or `updated`). Notes with `site_publish: false` are excluded at build time.
-- **Deployment**: Primary deployment runs on Cloudflare Pages (`pnpm build` -> `dist`, serving `academic.guoyingwei.top`), with an optional GitHub Pages workflow in `.github/workflows/deploy.yml`.
+- **Deployment**: Supports static deployment via Cloudflare Pages (`pnpm build` -> `dist`) and GitHub Pages (`.github/workflows/deploy.yml`).
 
 ## License
 
