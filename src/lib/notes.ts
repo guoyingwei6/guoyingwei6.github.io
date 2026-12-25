@@ -143,13 +143,8 @@ function resolveTitle(entry: CollectionEntry<'notes'>, basenameWithoutExt: strin
 			? entry.data.title.trim()
 			: basenameWithoutExt.normalize('NFC').trim();
 
-	const sepIndex = rawTitle.indexOf('｜');
-	if (sepIndex >= 0) {
-		const title = rawTitle.slice(sepIndex + 1).trim();
-		if (!title) {
-			throw new Error(`Empty display title after "｜" for note "${entry.id}"`);
-		}
-		return { rawTitle, title };
+	if (!rawTitle) {
+		throw new Error(`Empty title for note "${entry.id}"`);
 	}
 
 	return { rawTitle, title: rawTitle };
