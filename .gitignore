@@ -5,3 +5,5 @@ dist/
 .jekyll-cache/
 _site/
 public/research-map.js
+__pycache__/
+*.pyc
