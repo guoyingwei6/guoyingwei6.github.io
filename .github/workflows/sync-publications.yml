@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  models: read
 
 concurrency:
   group: sync-publications
@@ -27,8 +26,6 @@ jobs:
 
       - name: Sync new DOIs via OpenAlex, ORCID, and CrossRef
         id: sync
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/sync-publications.mjs
 
       - name: Setup pnpm

@@ -6,11 +6,10 @@ import '@citation-js/plugin-bibtex';
 export const THEME_PALETTE = ['#2563eb', '#0d9488', '#d97706', '#7c3aed', '#e11d48', '#4f46e5'];
 
 const MAX_THEMES = 6;
-const MATCH_THRESHOLD = 0.08;
-const ALSO_ABS_THRESHOLD = 0.14;
+const MATCH_THRESHOLD = 0.055;
+const ALSO_ABS_THRESHOLD = 0.12;
 const ALSO_REL_RATIO = 0.75;
 const OPENALEX_DELAY_MS = 150;
-const GITHUB_MODELS_ENDPOINT = 'https://models.github.ai/inference/chat/completions';
 
 // English stopwords matching vendor_build.py (BSD-3-Clause scikit-learn list + academic terms)
 const STOPWORDS = new Set(
@@ -94,6 +93,39 @@ const SPECIES_PATTERNS = [
   { tag: 'Pig', regex: /\b(pig|porcine|sus scrofa|swine)\b/i },
   { tag: 'Horse', regex: /\b(horse|equine|equus)\b/i },
 ];
+
+const SPECIES_WORDS = new Set([
+  'cattle',
+  'bovine',
+  'indicine',
+  'taurine',
+  'sheep',
+  'ovine',
+  'ovis',
+  'goat',
+  'caprine',
+  'chicken',
+  'avian',
+  'poultry',
+  'pig',
+  'porcine',
+  'swine',
+  'horse',
+  'equine',
+  'livestock',
+  'animal',
+  'animals',
+  'domestic',
+  'wild',
+  'indigenous',
+  'chinese',
+  'breed',
+  'breeds',
+  'tibetan',
+]);
+
+const CLAUSE_BOUNDARY_RE =
+  /[:?;,]|\b(?:of|in|for|by|with|from|across|using|via|through|under|between|into|on|at|toward|towards|provides|provide|reveals|reveal|identifies|identify|enables|enable|accelerates|accelerate|deciphering|developing|design|characterization|insights|insight|origin)\b/gi;
 
 const KNOWN_ACRONYMS = new Set([
   'SNP',
@@ -298,12 +330,78 @@ function slugify(value) {
     .replace(/^-+|-+$/g, '');
 }
 
+function stemWord(raw) {
+  let w = String(raw ?? '').toLowerCase();
+  if (w.length < 4) return w;
+
+  if (w.includes('-')) {
+    const parts = w.split('-');
+    if (parts.length > 1) {
+      parts[parts.length - 1] = stemWord(parts[parts.length - 1]);
+      return parts.join('-');
+    }
+  }
+
+  // Step 1: Plurals
+  if (w.endsWith('ies') && w.length > 4) {
+    w = `${w.slice(0, -3)}y`;
+  } else if (/(ches|shes|xes|zes|sses)$/.test(w) && w.length > 5) {
+    w = w.slice(0, -2);
+  } else if (w.endsWith('s') && !/(ss|us|is|os)$/.test(w) && w.length > 3) {
+    w = w.slice(0, -1);
+  }
+
+  // Step 2: Derivational / inflectional academic suffixes
+  const rules = [
+    ['ational', 'at'],
+    ['ization', 'iz'],
+    ['ation', ''],
+    ['ssion', 'ss'],
+    ['tion', 't'],
+    ['sion', 's'],
+    ['ment', ''],
+    ['ness', ''],
+    ['ical', ''],
+    ['ity', ''],
+    ['ous', ''],
+    ['ive', ''],
+    ['ing', ''],
+    ['ed', ''],
+  ];
+
+  for (const [suffix, replacement] of rules) {
+    if (w.endsWith(suffix)) {
+      const stem = w.slice(0, -suffix.length) + replacement;
+      if (stem.length >= 3) {
+        w = stem;
+        break;
+      }
+    }
+  }
+
+  // Step 3: Secondary normalization (e.g., genomic/transcriptomic/domestic -> genom/transcriptom/domest)
+  if (w.endsWith('ic') && w.length >= 6) {
+    w = w.slice(0, -2);
+  } else if (w.endsWith('al') && w.length >= 6) {
+    w = w.slice(0, -2);
+  }
+
+  // Step 4: Trailing silent e / consonant-y (assembly -> assembl, genome -> genom)
+  if (w.endsWith('y') && w.length >= 6 && !/[aeiou]y$/.test(w)) {
+    w = w.slice(0, -1);
+  } else if (w.endsWith('e') && w.length >= 5) {
+    w = w.slice(0, -1);
+  }
+
+  return w;
+}
+
 function tokenize(text) {
   const matches = String(text ?? '')
     .toLowerCase()
     .match(TOKEN_RE);
   if (!matches) return [];
-  return matches.filter((w) => !STOPWORDS.has(w) && w.length >= 2);
+  return matches.filter((w) => !STOPWORDS.has(w) && w.length >= 2).map(stemWord);
 }
 
 function buildTfidfVectors(docs) {
@@ -380,32 +478,53 @@ function formatTokenWord(rawWord, index) {
 }
 
 function extractThemeName(title, existingIds) {
-  const rawTokens = String(title ?? '')
-    .split(/\s+/)
-    .map((t) => t.replace(/^[^a-zA-Z0-9-]+|[^a-zA-Z0-9-]+$/g, ''))
+  const cleanClauseTokens = (segment, dropSpecies) =>
+    segment
+      .split(/\s+/)
+      .map((t) => t.replace(/^[^a-zA-Z0-9-]+|[^a-zA-Z0-9-]+$/g, ''))
+      .filter((tok) => {
+        if (!tok) return false;
+        const lower = tok.toLowerCase();
+        if (lower.length < 2) return false;
+        if (STOPWORDS.has(lower) || TITLE_FILLER.has(lower)) return false;
+        if (dropSpecies && SPECIES_WORDS.has(lower)) return false;
+        return true;
+      });
+
+  const clauses = String(title ?? '')
+    .split(CLAUSE_BOUNDARY_RE)
+    .map((s) => s.trim())
     .filter(Boolean);
 
-  const candidates = [];
-  for (const tok of rawTokens) {
-    const lower = tok.toLowerCase();
-    if (lower.length < 2) continue;
-    if (STOPWORDS.has(lower) || TITLE_FILLER.has(lower)) continue;
-    candidates.push(tok);
+  // Prefer the first rich non-species technical clause (2–4 content words)
+  let chosen = [];
+  for (const clause of clauses) {
+    const tokens = cleanClauseTokens(clause, true);
+    if (tokens.length >= 2) {
+      chosen = tokens.slice(0, 4);
+      break;
+    }
   }
-
-  let chosen = candidates.slice(0, 3);
   if (chosen.length === 0) {
-    chosen = rawTokens.filter((tok) => !STOPWORDS.has(tok.toLowerCase())).slice(0, 3);
+    const fallbackNoSpecies = cleanClauseTokens(String(title ?? ''), true);
+    if (fallbackNoSpecies.length >= 2) {
+      chosen = fallbackNoSpecies.slice(0, 3);
+    }
+  }
+  if (chosen.length === 0) {
+    const withSpecies = cleanClauseTokens(String(title ?? ''), false);
+    chosen = withSpecies.slice(0, 3);
   }
   if (chosen.length === 0) {
     chosen = ['Research', 'Topic'];
   }
 
-  // Prefer 2-word theme name if the 3rd word looks long/redundant
-  const words = chosen.map((w, idx) => formatTokenWord(w, idx)).filter(Boolean);
-  let name = words.slice(0, 3).join(' ');
-  if (name.length > 34 && words.length > 2) {
-    name = words.slice(0, 2).join(' ');
+  let words = chosen.map((w, idx) => formatTokenWord(w, idx)).filter(Boolean);
+  let name = words.join(' ');
+  // Trim leading modifiers while preserving the final head noun (up to 3 words / 38 chars)
+  while (words.length > 3 || (name.length > 38 && words.length > 2)) {
+    words = words.slice(1);
+    name = words.join(' ');
   }
 
   const baseId = slugify(name) || `theme-${existingIds.size + 1}`;
@@ -577,23 +696,34 @@ export function reconcileInMemory(bibPapers, mapData) {
       const vecs = buildTfidfVectors(docs);
       const targetVec = vecs[targetIdx];
 
-      const bestScoreByTheme = new Map(themes.map((t) => [t.id, 0]));
+      const maxSimByTheme = new Map(themes.map((t) => [t.id, 0]));
+      const sumSimByTheme = new Map(themes.map((t) => [t.id, 0]));
+      const countByTheme = new Map(themes.map((t) => [t.id, 0]));
       for (let i = 0; i < existingKeys.length; i += 1) {
         const sim = cosineSim(targetVec, vecs[i]);
         const tid = paperMeta[i];
-        if (sim > (bestScoreByTheme.get(tid) ?? 0)) {
-          bestScoreByTheme.set(tid, sim);
+        sumSimByTheme.set(tid, (sumSimByTheme.get(tid) ?? 0) + sim);
+        countByTheme.set(tid, (countByTheme.get(tid) ?? 0) + 1);
+        if (sim > (maxSimByTheme.get(tid) ?? 0)) {
+          maxSimByTheme.set(tid, sim);
         }
       }
+      const themeScoreByTheme = new Map();
       for (let i = 0; i < themes.length; i += 1) {
-        const sim = cosineSim(targetVec, vecs[themeStart + i]);
         const tid = themes[i].id;
-        if (sim > (bestScoreByTheme.get(tid) ?? 0)) {
-          bestScoreByTheme.set(tid, sim);
-        }
+        const maxMemberSim = maxSimByTheme.get(tid) ?? 0;
+        const cnt = countByTheme.get(tid) ?? 0;
+        const avgMemberSim = cnt > 0 ? (sumSimByTheme.get(tid) ?? 0) / cnt : 0;
+        const themeNameSim = cosineSim(targetVec, vecs[themeStart + i]);
+        const score = Math.max(
+          0.65 * maxMemberSim + 0.35 * avgMemberSim,
+          0.85 * themeNameSim,
+          maxMemberSim * 0.9,
+        );
+        themeScoreByTheme.set(tid, score);
       }
 
-      const ranked = [...bestScoreByTheme.entries()].sort((a, b) => b[1] - a[1]);
+      const ranked = [...themeScoreByTheme.entries()].sort((a, b) => b[1] - a[1]);
       const [bestId, bestScore] = ranked[0] || ['', 0];
 
       if (bestScore >= MATCH_THRESHOLD) {
@@ -718,97 +848,11 @@ async function fetchOpenAlexAbstract(doi, userAgent) {
   throw new Error(`OpenAlex returned HTTP ${res.status} for ${doi}`);
 }
 
-function buildLlmPrompt(themes, assignedSummary, unassignedPayload) {
-  const system = [
-    'You classify scholarly publications into a researcher\'s topic map.',
-    'Respond with a single valid JSON object matching this schema:',
-    '{',
-    '  "newThemes": [{ "id": "kebab-case-id", "name": "Short Scholarly Name", "color": "#hex" }],',
-    '  "assignments": {',
-    '    "<bibKey>": { "theme": "<theme-id>", "also": ["<optional-secondary-theme-id>"], "label": "2-3 word label", "where": ["Cattle"] }',
-    '  }',
-    '}',
-    'Rules:',
-    '- Preserve all existing themes (do not rename, delete, or recolor them).',
-    `- You may create newThemes only when an unassigned paper clearly represents a distinct research area, and total themes (existing + newThemes) must not exceed ${MAX_THEMES}.`,
-    `- Pick colors for newThemes from unused entries in: ${THEME_PALETTE.join(', ')}.`,
-    '- Every unassigned bibKey must appear in assignments with a valid primary theme ID.',
-    '- Include a secondary theme ID in "also" only if the paper strongly spans both themes.',
-    '- "label" must be concise (2-3 words, <= 26 chars).',
-    '- "where" must contain only clearly studied species tags from ["Cattle", "Sheep & Goat", "Chicken", "Pig", "Horse"], or [] if none apply.',
-  ].join('\n');
-
-  const user = JSON.stringify(
-    {
-      existingThemes: themes.map((t) => ({ id: t.id, name: t.name, color: t.color, locked: Boolean(t.locked) })),
-      existingPapers: assignedSummary,
-      unassignedPapers: unassignedPayload,
-    },
-    null,
-    2,
-  );
-
-  return [
-    { role: 'system', content: system },
-    { role: 'user', content: user },
-  ];
-}
-
-async function classifyWithGitHubModels({
-  githubToken,
-  model,
-  themes,
-  assignedSummary,
-  unassignedPapers,
-  abstractByKey,
-}) {
-  const unassignedPayload = unassignedPapers.map((p) => ({
-    key: p.key,
-    title: p.title,
-    venue: p.venue,
-    year: p.year,
-    abstract: (abstractByKey.get(p.key) || '').slice(0, 1200),
-  }));
-
-  const res = await fetch(GITHUB_MODELS_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${githubToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0,
-      response_format: { type: 'json_object' },
-      messages: buildLlmPrompt(themes, assignedSummary, unassignedPayload),
-    }),
-    signal: AbortSignal.timeout(45000),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`GitHub Models API HTTP ${res.status}: ${errText.slice(0, 200)}`);
-  }
-
-  const body = await res.json();
-  const content = body?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || !content.trim()) {
-    throw new Error('GitHub Models API returned empty content');
-  }
-  const parsed = JSON.parse(content);
-  if (!parsed || typeof parsed !== 'object' || !parsed.assignments || typeof parsed.assignments !== 'object') {
-    throw new Error('GitHub Models API JSON missing assignments object');
-  }
-  return parsed;
-}
-
 export async function syncResearchMapData({
   bibPath,
   mapJsonPath,
   userAgent,
   mailto,
-  model = 'openai/gpt-4.1-mini',
-  githubToken = '',
   dryRun = false,
   fetchAbstracts = true,
 }) {
@@ -884,91 +928,7 @@ export async function syncResearchMapData({
     }
   }
 
-  const unassignedPapers = [];
-  for (const bibPaper of bibPapers) {
-    const existing = workingPapers[bibPaper.key];
-    const hasValidTheme = Boolean(existing?.theme && validThemeIds.has(existing.theme));
-    if (!hasValidTheme) {
-      if (existing?.locked === true && existing?.theme && validThemeIds.has(existing.theme)) {
-        continue;
-      }
-      unassignedPapers.push(bibPaper);
-    }
-  }
-
-  if (unassignedPapers.length > 0 && githubToken) {
-    try {
-      const assignedSummary = bibPapers
-        .filter((p) => workingPapers[p.key]?.theme && validThemeIds.has(workingPapers[p.key].theme))
-        .map((p) => ({
-          key: p.key,
-          title: p.title,
-          theme: workingPapers[p.key].theme,
-        }));
-
-      const llmResult = await classifyWithGitHubModels({
-        githubToken,
-        model,
-        themes,
-        assignedSummary,
-        unassignedPapers,
-        abstractByKey,
-      });
-
-      if (Array.isArray(llmResult.newThemes)) {
-        for (const nt of llmResult.newThemes) {
-          if (themes.length >= MAX_THEMES) break;
-          if (!nt || typeof nt !== 'object') continue;
-          const name = String(nt.name || '').trim();
-          const id = slugify(nt.id || name);
-          if (!id || !name || validThemeIds.has(id)) continue;
-          const color =
-            typeof nt.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(nt.color.trim())
-              ? nt.color.trim()
-              : pickNextColor(themes);
-          themes.push({ id, name, color, locked: false });
-          validThemeIds.add(id);
-          changed = true;
-        }
-      }
-
-      for (const bibPaper of unassignedPapers) {
-        const assignment = llmResult.assignments[bibPaper.key];
-        if (!assignment || typeof assignment !== 'object') continue;
-        const themeId = slugify(assignment.theme || '');
-        if (!validThemeIds.has(themeId)) continue;
-
-        const existing = workingPapers[bibPaper.key] || {};
-        const label =
-          typeof assignment.label === 'string' && assignment.label.trim()
-            ? assignment.label.trim().slice(0, 32)
-            : generateLabel(bibPaper.title);
-        const where = Array.isArray(assignment.where)
-          ? [...new Set(assignment.where.map((w) => String(w).trim()).filter(Boolean))]
-          : inferWhere(bibPaper.title, abstractByKey.get(bibPaper.key) || '');
-        const also = normalizeAlso(assignment.also, themeId, validThemeIds);
-
-        const nextEntry = {
-          theme: themeId,
-          ...(also.length > 0 ? { also } : {}),
-          label,
-          where,
-          ...(typeof existing.abstract === 'string' ? { abstract: existing.abstract } : {}),
-          ...(typeof existing.abstractChecked === 'boolean'
-            ? { abstractChecked: existing.abstractChecked }
-            : {}),
-          locked: false,
-        };
-        workingPapers[bibPaper.key] = nextEntry;
-        classifiedCount += 1;
-        changed = true;
-      }
-    } catch (err) {
-      console.warn(`[research-map] GitHub Models classification failed, falling back to TF-IDF: ${err.message}`);
-    }
-  }
-
-  // Reconcile any remaining unassigned papers offline (and normalize ordering/pruning)
+  // Classify any unassigned papers locally (and normalize ordering/pruning)
   const stillUnassignedCount = bibPapers.filter((p) => {
     const wp = workingPapers[p.key];
     return !wp?.theme || !validThemeIds.has(wp.theme);

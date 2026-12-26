@@ -43,7 +43,6 @@ export interface ResearchMapConfig {
   layout?: 'auto' | 'overlap' | 'network' | 'bubbles';
   timeline?: 'beside' | 'switch';
   filterLabel?: string;
-  model?: string;
 }
 
 export interface PublicationsConfig {

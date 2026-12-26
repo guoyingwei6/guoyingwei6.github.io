@@ -8,7 +8,7 @@ Minimalist static academic homepage and technical notes site built with Astro.
 - **Full-Text Search**: Client-side search powered by [Pagefind](https://pagefind.app) (`/` or `Cmd/Ctrl + K`), lazy-loaded on demand.
 - **Obsidian-Compatible Markdown**: Supports KaTeX math, dual-theme Shiki syntax highlighting, callouts, wikilinks, highlights, and on-demand Mermaid diagrams.
 - **Automated Publications Sync**: Parses BibTeX (`src/data/publications.bib`) at build time and syncs new DOIs monthly from OpenAlex, ORCID, and CrossRef via GitHub Actions.
-- **Interactive Research Map**: Lazy-loaded `List / Map` toggle on Publications with adaptive layouts, linked timeline, species filters, and zero-key auto-evolving themes via GitHub Models with a TF-IDF fallback.
+- **Interactive Research Map**: Lazy-loaded `List / Map` toggle on Publications with adaptive layouts, linked timeline, species filters, and fully local auto-evolving topic clustering.
 - **Typography & Theming**: Self-hosted fonts (`DM Sans`, `Noto Sans SC`, `Lilex`) with light and dark mode support.
 
 ## Project Structure
@@ -34,7 +34,7 @@ Minimalist static academic homepage and technical notes site built with Astro.
 
 ## Local Development
 
-Requires **Node.js `>= 22.22.1`** and **pnpm `10.6.5`**.
+Requires **Node.js `>= 22.22.1`**, **pnpm `10.6.5`**, and **Python 3** (standard library only; no pip packages required).
 
 ```bash
 corepack enable
@@ -49,9 +49,15 @@ pnpm map      # Rebuild the research map bundle
 ## Customization
 
 - Edit `site.config.mjs` for site URLs, profile, SEO descriptions, footer links, author aliases, and OpenAlex/ORCID sync IDs.
-- Configure the Research Map under `publications.researchMap` in `site.config.mjs` (layout, timeline, filter label, and model). Set `locked: true` in `src/data/research-map.json` to protect manual theme edits from automatic updates.
+- Configure the Research Map under `publications.researchMap` in `site.config.mjs` (enabled, layout, timeline, and filter label). Set `locked: true` in `src/data/research-map.json` to protect manual theme edits.
 - Run `pnpm avatar <path-to-image>` to crop, compress, and strip EXIF into `src/assets/avatar.jpg` (or place `avatar.{jpg,jpeg,png,webp,avif}` in `src/assets/`, or set `profile.showAvatar: false` / delete `src/assets/avatar.*` to hide it), and replace `public/favicon.svg`.
 - Replace `src/data/publications.bib` and Markdown notes under `src/content/notes/`.
+
+## Research Map
+
+- **Lazy UI**: `/publications/` loads the chronological `List` view by default with zero extra JavaScript; clicking `Map` (or visiting `/publications/#map`) lazy-loads `/research-map.js` with a linked timeline, species filter pills, and light/dark theme support.
+- **Adaptive Layout**: With `layout: "auto"`, `scripts/build-research-map.mjs` selects `bubbles` for 1 theme, `overlap` for 2–3 themes, and switches to `network` at `>= 4` themes (paired with `timeline: "beside"`).
+- **Offline Auto-Evolving Themes**: Monthly syncs fetch abstracts from OpenAlex into `src/data/research-map.json` and classify new papers locally via stemmed TF-IDF similarity and academic keyphrase extraction—automatically growing new themes (up to 6) for new research directions with no external AI APIs or keys that can expire.
 
 ## Content & Deployment
 
@@ -61,4 +67,4 @@ pnpm map      # Rebuild the research map bundle
 
 ## License
 
-Source code is licensed under the [MIT License](LICENSE). Publication metadata and written content belong to their respective authors and publishers.
+Source code is licensed under the [MIT License](LICENSE); the vendored Research Map layout and renderer in `scripts/research-map/` is adapted from [xuyiqing/research-map](https://github.com/xuyiqing/research-map) (MIT). Publication metadata and written content belong to their respective authors and publishers.

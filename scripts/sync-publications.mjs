@@ -192,8 +192,6 @@ if (siteConfig.publications?.researchMap?.enabled !== false) {
     mapJsonPath: MAP_PATH,
     userAgent: USER_AGENT,
     mailto: MAILTO,
-    model: siteConfig.publications?.researchMap?.model || 'openai/gpt-4.1-mini',
-    githubToken: process.env.GITHUB_TOKEN || process.env.MODELS_TOKEN || '',
     dryRun: DRY_RUN,
   });
   console.log(`Research map: changed=${mapResult.changed}, classified=${mapResult.classifiedCount}`);

@@ -45,7 +45,6 @@ export const siteConfig = {
       layout: 'auto',
       timeline: 'beside',
       filterLabel: 'Species:',
-      model: 'openai/gpt-4.1-mini',
     },
   },
 };
