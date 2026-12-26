@@ -8,6 +8,7 @@ export const siteConfig = {
     headline: 'Postdoctoral Researcher',
     affiliation: 'Institute of Animal Science, Chinese Academy of Agricultural Sciences (IAS-CAAS)',
     location: 'Beijing, China',
+    showAvatar: true,
     bio: 'My research focuses on livestock population genomics, with an emphasis on haplotype phasing, genotype imputation, breed identification, and genomic breed composition (GBC). I also investigate landscape and adaptive genomics to understand genetic diversity and environmental adaptation across domestic animal populations.',
     links: [
       { label: 'Email', href: 'mailto:guoyingwei@caas.cn' },

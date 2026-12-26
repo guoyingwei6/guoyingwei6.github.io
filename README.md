@@ -16,7 +16,9 @@ Minimalist static academic homepage and technical notes site built with Astro.
 .
 ├── astro.config.mjs                 # Astro, Markdown, and site URL config
 ├── site.config.mjs                  # Single config source for URLs, profile, SEO, footer links, author aliases, and publications sync
-├── scripts/sync-publications.mjs    # OpenAlex + ORCID -> CrossRef BibTeX sync
+├── scripts/
+│   ├── prepare-avatar.mjs           # Crop, compress, and strip EXIF for avatar images
+│   └── sync-publications.mjs        # OpenAlex + ORCID -> CrossRef BibTeX sync
 ├── .github/workflows/
 │   ├── deploy.yml                   # GitHub Pages deployment
 │   └── sync-publications.yml        # Monthly publications sync workflow
@@ -43,7 +45,7 @@ pnpm preview  # Preview the production build locally (with search)
 ## Customization
 
 - Edit `site.config.mjs` for site URLs, profile, SEO descriptions, footer links, author aliases, and OpenAlex/ORCID sync IDs.
-- Replace `src/assets/avatar.jpg` and `public/favicon.svg`.
+- Run `pnpm avatar <path-to-image>` to crop, compress, and strip EXIF into `src/assets/avatar.jpg` (or place `avatar.{jpg,jpeg,png,webp,avif}` in `src/assets/`, or set `profile.showAvatar: false` / delete `src/assets/avatar.*` to hide it), and replace `public/favicon.svg`.
 - Replace `src/data/publications.bib` and Markdown notes under `src/content/notes/`.
 
 ## Content & Deployment

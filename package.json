@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build && pagefind --site dist --force-language zh",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "avatar": "node scripts/prepare-avatar.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",

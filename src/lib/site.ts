@@ -17,6 +17,7 @@ export interface Profile {
   headline: string;
   affiliation: string;
   location: string;
+  showAvatar?: boolean;
   bio: string;
   links: ProfileLink[];
   googleScholarUrl?: string;

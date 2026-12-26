@@ -1,8 +1,18 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import avatar from '../assets/avatar.jpg';
+import type { ImageMetadata } from 'astro';
 import { profile, site } from '../lib/site';
 import { getRecentPublications, isHighlightedAuthor } from '../lib/publications';
+
+const avatarModules = import.meta.glob<{ default: ImageMetadata }>(
+  '../assets/avatar.{jpg,jpeg,png,webp,avif}',
+  { eager: true },
+);
+const avatar =
+  profile.showAvatar !== false
+    ? Object.entries(avatarModules)
+        .sort(([a], [b]) => a.localeCompare(b))[0]?.[1]?.default
+    : undefined;
 
 const recentPublications = getRecentPublications(site.publications.recentLimit);
 const profileLinks = profile.googleScholarUrl
@@ -17,13 +27,15 @@ const profileLinks = profile.googleScholarUrl
 >
   <section class="pb-10">
     <div class="flex flex-col gap-6 sm:flex-row sm:items-center">
-      <img
-        src={avatar.src}
-        alt={profile.name}
-        width={avatar.width}
-        height={avatar.height}
-        class="h-24 w-24 shrink-0 rounded-full object-cover border border-[var(--border)]"
-      />
+      {avatar && (
+        <img
+          src={avatar.src}
+          alt={profile.name}
+          width={avatar.width}
+          height={avatar.height}
+          class="h-24 w-24 shrink-0 rounded-full object-cover border border-[var(--border)]"
+        />
+      )}
       <div class="min-w-0">
         <h1 class="text-[28px] font-semibold tracking-tight leading-tight text-[var(--fg)]">
           {profile.name}
