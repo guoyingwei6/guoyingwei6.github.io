@@ -40,6 +40,13 @@ export const siteConfig = {
       mailto: 'guoyingwei@caas.cn',
       preprintPrefixes: ['10.1101/', '10.21203/', '10.20944/'],
     },
+    researchMap: {
+      enabled: true,
+      layout: 'auto',
+      timeline: 'beside',
+      filterLabel: 'Species:',
+      model: 'openai/gpt-4.1-mini',
+    },
   },
 };
 

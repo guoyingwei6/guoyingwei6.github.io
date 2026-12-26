@@ -4,3 +4,4 @@ dist/
 .DS_Store
 .jekyll-cache/
 _site/
+public/research-map.js

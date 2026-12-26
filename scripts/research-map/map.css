@@ -1,0 +1,180 @@
+/* Adapted from xuyiqing/research-map (MIT License, Copyright (c) 2026 Yiqing Xu) */
+/* research-map styles. Everything sits under .rmap, so the map keeps its look on any page and leaves
+   the page alone. Change the colors here; theme colors are in themes.yaml. */
+.rmap { --rmap-ink: var(--fg, #111827); --rmap-muted: var(--muted, #52525b); --rmap-title: var(--fg, #111827); --rmap-link: var(--accent, #1e40af);
+  --rmap-line: var(--border, #e4e4e7); --rmap-mat: var(--surface, #f8fafc);
+  position: relative; margin: 6px 0 12px; color: var(--rmap-ink); line-height: 1.6; }
+.rmap *, .rmap *::before, .rmap *::after { box-sizing: border-box; }
+.rmap a { color: var(--rmap-link); text-decoration: none; }
+.rmap a:hover { text-decoration: underline; }
+.rmap-wrap { position: relative; }
+.rmap-row { position: relative; display: flex; align-items: center; gap: 28px; }  /* timeline: beside */
+.rmap-row > .rmap-wrap { min-width: 0; }
+.rmap-svg { width: 100%; height: auto; display: block; overflow: visible; margin: 0 auto; }
+.rmap-key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 18px; color: var(--rmap-muted); font-size: 13px; margin: 6px 0 0; }
+.rmap-views a.rmap-on { color: var(--rmap-ink); font-weight: 600; }
+.rmap-key .rmap-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--rmap-muted); border: 2px solid var(--rmap-muted); margin: 0 4px -1px 10px; }
+.rmap-key .rmap-dot:first-child { margin-left: 0; }
+.rmap-key .rmap-dot.rmap-hollow { background: var(--bg, #ffffff); }
+.rmap-link { stroke: #9aa9b1; stroke-opacity: 0; fill: none; transition: stroke-opacity .2s; }
+.rmap-node { cursor: pointer; transition: opacity .2s; outline: none; }
+.rmap-node circle { stroke-width: 2.4; transition: transform .18s ease-out; }
+.rmap-node.rmap-hot circle { transform: scale(1.6); }
+.rmap-node:focus-visible circle { stroke-width: 4; }
+.rmap-label { font-size: 13.5px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--bg, #ffffff); stroke-width: 5px; stroke-linejoin: round; transition: opacity .4s; cursor: pointer; }
+.rmap-label:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rmap-halo { fill-opacity: .09; cursor: pointer; transition: fill-opacity .2s, opacity .4s; }
+.rmap-halo:hover { fill-opacity: .17; }
+.rmap-halo { stroke-opacity: 0; }
+/* layout: overlap: each circle drawn with a thin edge, so the overlaps read */
+.rmap-venn .rmap-halo { fill-opacity: .1; stroke-opacity: .35; stroke-width: 1.2; }
+.rmap-venn .rmap-halo:hover { fill-opacity: .17; }
+.rmap-halo.rmap-held, .rmap-venn .rmap-halo.rmap-held { fill-opacity: .22; }
+.rmap-svg.rmap-grabbing, .rmap-svg.rmap-grabbing * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+/* the year a published paper first came out (posted:), shown on the timeline while you point at it */
+.rmap-ghost { pointer-events: none; }
+.rmap-ghost path { fill: none; stroke-width: 1.8; stroke-opacity: .8; }
+.rmap-ghost circle { fill: var(--bg, #ffffff); stroke-width: 2.4; stroke-dasharray: 3 2.4; }
+.rmap-band { fill: none; stroke: #c3cdd2; stroke-opacity: .7; stroke-linecap: round; pointer-events: none; }
+.rmap-bands { transition: opacity .4s; }
+.rmap-hover { font-size: 12.5px; fill: var(--rmap-ink); paint-order: stroke; stroke: var(--bg, #ffffff); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.rmap-axis { opacity: 0; transition: opacity .4s; pointer-events: none; }
+.rmap-axis line { stroke: var(--rmap-line); }
+.rmap-axis .rmap-lane { font-size: 12.5px; font-weight: 600; text-anchor: end; dominant-baseline: middle; }
+.rmap-axis .rmap-year { font-size: 12px; fill: var(--rmap-muted); text-anchor: middle; }
+.rmap-axis .rmap-lane-top { text-anchor: middle; dominant-baseline: auto; font-size: 12.5px; }
+.rmap-axis .rmap-year-side { text-anchor: end; }
+/* pointing at a dot, or showing one theme, dims the rest */
+.rmap-svg.rmap-dim .rmap-bands { opacity: .25; }
+.rmap-svg.rmap-dim .rmap-halo { opacity: .5; }
+.rmap-svg.rmap-dim .rmap-node { opacity: .2; }
+.rmap-svg.rmap-dim .rmap-node.rmap-on { opacity: 1; }
+.rmap-svg.rmap-dim .rmap-link.rmap-on { stroke-opacity: .85; stroke: #56656d; }
+.rmap-svg.rmap-dim .rmap-label { opacity: .35; }
+.rmap-svg.rmap-dim .rmap-label.rmap-on { opacity: 1; }
+/* the timeline hides the bubbles, bands and theme names */
+.rmap-svg.rmap-time .rmap-halos, .rmap-svg.rmap-time .rmap-bands { opacity: 0; pointer-events: none; }
+.rmap-svg.rmap-time .rmap-axis { opacity: 1; }
+.rmap-svg.rmap-time .rmap-label, .rmap-svg.rmap-time.rmap-dim .rmap-label { opacity: 0; pointer-events: none; }
+/* layout: network: each theme a solid hub with its name inside; each paper on a line from its hub, a few
+   words under its dot; a dotted line to another theme shows after a click on the paper or on a hub */
+.rmap-net .rmap-halo { fill-opacity: 1; }
+.rmap-net .rmap-halo:hover { fill-opacity: .86; }
+.rmap-net .rmap-halo.rmap-held { fill-opacity: .8; }
+.rmap-label.rmap-in { stroke: none; pointer-events: none; }
+.rmap-label.rmap-in:hover { text-decoration: none; }
+.rmap-spokes { pointer-events: none; transition: opacity .4s; }
+.rmap-spoke path { fill: none; stroke-linecap: round; transition: opacity .2s; }
+.rmap-spoke .rmap-main { stroke-width: 2.4; stroke-opacity: .55; }
+.rmap-spoke .rmap-also { stroke-width: 1.6; stroke-dasharray: 2 5; opacity: 0; }
+.rmap-spoke.rmap-open .rmap-also { opacity: 1; }
+.rmap-name { font-size: 11.5px; fill: var(--rmap-ink); text-anchor: middle; paint-order: stroke; stroke: var(--bg, #ffffff); stroke-width: 3px; stroke-linejoin: round; transition: opacity .3s; }
+.rmap-svg.rmap-dim .rmap-spoke { opacity: .15; }
+.rmap-svg.rmap-dim .rmap-spoke.rmap-on { opacity: 1; }
+.rmap-svg.rmap-dim .rmap-spoke.rmap-on .rmap-main { stroke-opacity: .9; }
+.rmap-svg.rmap-net.rmap-dim .rmap-halo { opacity: .4; }
+.rmap-svg.rmap-net.rmap-dim .rmap-halo.rmap-on { opacity: 1; }
+.rmap-svg.rmap-net.rmap-dim .rmap-label.rmap-in { opacity: 1; }
+.rmap-svg.rmap-time .rmap-spokes, .rmap-svg.rmap-time .rmap-name { opacity: 0; pointer-events: none; }
+/* where: buttons above the map; the papers set elsewhere fade, unless you point at one */
+.rmap-where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; color: var(--rmap-muted); }
+.rmap-where button { font: inherit; font-size: 12.5px; color: var(--muted, #52525b); background: var(--surface, #f8fafc); border: 1px solid var(--border, #e4e4e7); border-radius: 9999px; padding: 2px 10px; cursor: pointer; }
+.rmap-where button[aria-pressed="true"] { background: var(--fg, #111827); color: var(--bg, #ffffff); border-color: var(--fg, #111827); }
+.rmap-svg .rmap-node.rmap-out:not(.rmap-hot), .rmap-svg.rmap-dim .rmap-node.rmap-out.rmap-on:not(.rmap-hot) { opacity: .13; }
+.rmap-svg .rmap-spoke.rmap-out, .rmap-svg.rmap-dim .rmap-spoke.rmap-out.rmap-on { opacity: .1; }
+/* layout: partition: each paper a cell with its name in it; its details under the map */
+.rmap-wrap[hidden], .rmap-k[hidden] { display: none; }
+.rmap-key.rmap-key-top { margin: 0 0 6px; }
+.rmap-key-top .rmap-views { margin-left: auto; }
+.rmap-edge { display: grid; justify-content: space-between; column-gap: 24px; }
+.rmap-edge.rmap-list { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0 16px; margin-bottom: 6px; }
+.rmap-edge button, .rmap-panel button { font: inherit; color: inherit; background: none; border: 0; margin: 0; cursor: pointer; }
+.rmap-edge button { padding: 3px 0; font-size: 14.5px; font-weight: 600; line-height: 1.3; transition: opacity .2s; }
+.rmap-edge button.rmap-strand { font-size: 17px; font-weight: 400; color: var(--rmap-title); }
+.rmap-edge button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rmap-edge button i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin: 0 7px -1px 0; }
+.rmap-edge button.rmap-away { opacity: .28; }
+.rmap-cells { display: block; width: 100%; height: auto; overflow: visible; margin: 4px 0; }
+.rmap-cells text { text-anchor: middle; pointer-events: none; }
+.rmap-cell { cursor: pointer; outline: none; }
+.rmap-cell, .rmap-cell *, .rmap-bound { transition: fill .25s, stroke .25s, opacity .25s; }
+.rmap-cell text { font-weight: 500; }
+.rmap-ring { fill: none; stroke: transparent; stroke-width: 2.5; }
+.rmap-main .rmap-ring { stroke: var(--rmap-ink); }
+.rmap-cell g { paint-order: stroke; stroke-linejoin: round; }
+.rmap-cell.rmap-gone { opacity: 0; }
+.rmap-cell.rmap-back { opacity: .2; }
+.rmap-bound { fill: none; stroke: #cfd9de; stroke-width: 1.2; opacity: 0; }
+.rmap-focus .rmap-bound { opacity: 1; }
+/* open: themes: the theme names in the first view, and the line above an open theme */
+.rmap-level[hidden] { display: none; }
+.rmap-names { pointer-events: none; }
+.rmap-names g { transition: opacity .25s; outline: none; }
+.rmap-names g:focus-visible text { text-decoration: underline; text-underline-offset: 4px; }
+.rmap-names g.rmap-away { opacity: .3; }
+.rmap-sketch { stroke: none; }
+.rmap-edge button.rmap-back1 { color: var(--rmap-link); }
+.rmap-open { padding: 3px 0; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.rmap-open i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin: 0 7px -1px 0; }
+.rmap-seams { transition: opacity .25s; }
+.rmap-focus .rmap-seams { opacity: 0; }
+.rmap-seam { stroke: #aab6bc; stroke-width: 1.4; stroke-linecap: round; }
+.rmap-seam2 { stroke: #7d8b93; stroke-width: 3.2; }
+.rmap-below { padding-top: 10px; }
+.rmap-pkey { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--rmap-muted); font-size: 13px; }
+.rmap-pkey span { display: inline-flex; align-items: center; }
+.rmap-pkey svg { width: 16px; height: 16px; margin-right: 7px; flex: none; }
+.rmap-panel { display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: start; font-size: 15px; }
+.rmap-panel:not(:has(img, .rmap-art)) { grid-template-columns: 1fr; }
+.rmap-panel img { width: 180px; height: 180px; object-fit: contain; background: var(--rmap-mat); border-radius: 4px; }
+.rmap-panel .rmap-art { width: 180px; padding: 22px; box-sizing: border-box; background: var(--rmap-mat); border-radius: 4px; }
+.rmap-art svg { display: block; width: 100%; height: auto; }
+.rmap-panel .rmap-tag { display: block; font-size: 13px; font-weight: 600; }
+.rmap-panel .rmap-t { display: block; font-weight: 600; font-size: 18px; color: var(--rmap-title); line-height: 1.35; margin: 1px 0 4px; }
+.rmap-panel .rmap-au, .rmap-panel .rmap-ve { color: var(--rmap-muted); font-size: 14px; }
+.rmap-panel .rmap-s, .rmap-panel .rmap-ab { margin: 10px 0 0; }
+.rmap-panel .rmap-ab { color: var(--rmap-muted); font-size: 14px; }
+.rmap-panel .rmap-rel { margin: 10px 0 0; font-size: 14px; color: var(--rmap-muted); }
+.rmap-panel .rmap-rel button { padding: 0; color: var(--rmap-link); }
+.rmap-panel .rmap-rel button:hover { text-decoration: underline; }
+@media (max-width: 640px) { .rmap-panel { grid-template-columns: 1fr; gap: 10px; } .rmap-panel img { width: 100%; height: 150px; } .rmap-panel .rmap-art { width: 150px; padding: 14px; } }
+/* the card */
+.rmap-pop { position: absolute; z-index: 5; width: 540px; max-width: 100%; background: rgba(255,255,255,.78);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); border: 1px solid #d3dee3; border-radius: 8px;
+  box-shadow: 0 8px 28px rgba(11, 79, 108, .16); padding: 20px 22px 16px; font-size: 15px; line-height: 1.6; }
+.rmap-pop[hidden] { display: none; }
+@media (hover: hover) { .rmap-pop { cursor: grab; } .rmap-pop a, .rmap-pop button { cursor: pointer; } }
+/* touch: a held finger scans or moves the map's dots and circles, and a finger drags the card, so no text
+   selection or press menu there */
+.rmap-svg, .rmap-pop { -webkit-touch-callout: none; }
+.rmap-pop { touch-action: none; }
+@media (hover: none) { .rmap-svg, .rmap-pop { -webkit-user-select: none; user-select: none; } }
+.rmap-pop.rmap-drag { cursor: grabbing; user-select: none; -webkit-user-select: none; box-shadow: 0 12px 36px rgba(11, 79, 108, .24); }
+.rmap-pop .rmap-x { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 24px; line-height: 1; color: var(--rmap-muted); cursor: pointer; padding: 4px; }
+.rmap-pop .rmap-head { display: grid; grid-template-columns: 180px 1fr; gap: 18px; align-items: start; padding-right: 14px; }
+.rmap-pop .rmap-head:not(:has(img)) { grid-template-columns: 1fr; }
+.rmap-pop img { width: 180px; height: 180px; object-fit: contain; background: var(--rmap-mat); border-radius: 4px; }
+.rmap-pop .rmap-tag { display: block; font-size: 13px; margin-bottom: 2px; font-weight: 600; }
+.rmap-pop .rmap-t { display: block; font-weight: 600; font-size: 18px; color: var(--rmap-title); line-height: 1.35; margin: 1px 0 6px; }
+.rmap-pop .rmap-au, .rmap-pop .rmap-ve { color: var(--rmap-muted); font-size: 14px; }
+.rmap-pop .rmap-s { margin: 14px 0 0; }
+.rmap-pop .rmap-ab { margin: 14px 0 0; color: var(--rmap-muted); font-size: 14px; }
+.rmap-pop .rmap-go { margin: 12px 0 0; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .rmap-node circle, .rmap-cell, .rmap-cell *, .rmap-bound, .rmap-seams { transition: none; } }
+/* narrow screens: a smaller card, the picture above the text */
+@media (max-width: 640px) {
+  .rmap-pop { padding: 14px 16px 12px; font-size: 14px; line-height: 1.5; }
+  .rmap-pop .rmap-head { grid-template-columns: 1fr; }
+  .rmap-pop img { width: 100%; height: 140px; }
+  .rmap-pop .rmap-t { font-size: 16.5px; }
+}
+
+/* Dark mode overrides */
+html[data-theme="dark"] .rmap-pop { background: rgba(20, 22, 27, 0.90); border-color: var(--border, #23262f); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); }
+html[data-theme="dark"] .rmap-pop.rmap-drag { box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65); }
+html[data-theme="dark"] .rmap-band { stroke: #3f4451; }
+html[data-theme="dark"] .rmap-link { stroke: #6b7280; }
+html[data-theme="dark"] .rmap-svg.rmap-dim .rmap-link.rmap-on { stroke: #d1d5db; }
+html[data-theme="dark"] .rmap-bound { stroke: #3f4451; }
+html[data-theme="dark"] .rmap-seam { stroke: #4b5563; }
+html[data-theme="dark"] .rmap-seam2 { stroke: #6b7280; }

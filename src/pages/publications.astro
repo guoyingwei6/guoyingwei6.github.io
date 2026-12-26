@@ -5,6 +5,8 @@ import { site } from '../lib/site';
 
 const allPublications = getAllPublications();
 const yearGroups = groupByYear(allPublications);
+const showResearchMap =
+  site.publications.researchMap?.enabled !== false && allPublications.length > 0;
 ---
 
 <BaseLayout
@@ -13,11 +15,46 @@ const yearGroups = groupByYear(allPublications);
   wide={true}
   description={site.seo.publicationsDescription}
 >
-  <h1 class="text-[28px] font-semibold tracking-tight leading-tight text-[var(--fg)]">
-    Publications
-  </h1>
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="text-[28px] font-semibold tracking-tight leading-tight text-[var(--fg)]">
+      Publications
+    </h1>
 
-  <div class="mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_120px] lg:gap-12">
+    {showResearchMap && (
+      <div
+        data-pagefind-ignore
+        role="group"
+        aria-label="Publications view"
+        class="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--surface)] p-0.5 text-[13.5px]"
+      >
+        <button
+          id="view-list-btn"
+          type="button"
+          data-view="list"
+          aria-pressed="true"
+          aria-controls="publications-list-view"
+          class="cursor-pointer rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-1 font-medium leading-none text-[var(--fg)] shadow-xs transition-colors duration-150"
+        >
+          List
+        </button>
+        <button
+          id="view-map-btn"
+          type="button"
+          data-view="map"
+          aria-pressed="false"
+          aria-controls="publications-map-view"
+          class="cursor-pointer rounded border border-transparent px-3 py-1 leading-none text-[var(--muted)] transition-colors duration-150 hover:text-[var(--fg)]"
+        >
+          Map
+        </button>
+      </div>
+    )}
+  </div>
+
+  <div
+    id="publications-list-view"
+    class="mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_120px] lg:gap-12"
+  >
     <div class="space-y-10 min-w-0">
       {yearGroups.map(({ year, publications }) => (
         <section id={`year-${year}`} class="scroll-mt-24">
@@ -101,4 +138,109 @@ const yearGroups = groupByYear(allPublications);
       </nav>
     </aside>
   </div>
+
+  {showResearchMap && (
+    <div id="publications-map-view" class="hidden mt-8" data-pagefind-ignore>
+      <p id="research-map-status" class="mb-4 text-[13.5px] text-[var(--muted)]">
+        Loading research map…
+      </p>
+      <div data-research-map class="min-h-[320px]"></div>
+    </div>
+  )}
+
+  {showResearchMap && (
+    <script is:inline>
+      (() => {
+        const listView = document.getElementById('publications-list-view');
+        const mapView = document.getElementById('publications-map-view');
+        const listBtn = document.getElementById('view-list-btn');
+        const mapBtn = document.getElementById('view-map-btn');
+        const statusEl = document.getElementById('research-map-status');
+        if (!listView || !mapView || !listBtn || !mapBtn) return;
+
+        const ACTIVE_CLASSES = [
+          'border-[var(--border)]',
+          'bg-[var(--bg)]',
+          'font-medium',
+          'text-[var(--fg)]',
+          'shadow-xs',
+        ];
+        const INACTIVE_CLASSES = [
+          'border-transparent',
+          'text-[var(--muted)]',
+          'hover:text-[var(--fg)]',
+        ];
+
+        let mapRequested = false;
+
+        const updateButton = (btn, active) => {
+          btn.setAttribute('aria-pressed', String(active));
+          btn.classList.remove(...(active ? INACTIVE_CLASSES : ACTIVE_CLASSES));
+          btn.classList.add(...(active ? ACTIVE_CLASSES : INACTIVE_CLASSES));
+        };
+
+        const loadResearchMap = () => {
+          if (mapRequested) return;
+          mapRequested = true;
+          if (statusEl) {
+            statusEl.textContent = 'Loading research map…';
+            statusEl.classList.remove('hidden');
+          }
+          const script = document.createElement('script');
+          script.src = '/research-map.js';
+          script.async = true;
+          script.addEventListener('load', () => {
+            if (statusEl) {
+              statusEl.classList.add('hidden');
+            }
+          });
+          script.addEventListener('error', () => {
+            script.remove();
+            if (statusEl) {
+              statusEl.textContent = 'Failed to load research map.';
+              statusEl.classList.remove('hidden');
+            }
+            mapRequested = false;
+          });
+          document.body.appendChild(script);
+        };
+
+        const setView = (view, updateHash = true) => {
+          if (view === 'map') {
+            listView.classList.add('hidden');
+            mapView.classList.remove('hidden');
+            updateButton(listBtn, false);
+            updateButton(mapBtn, true);
+            if (updateHash) {
+              history.replaceState(null, '', '#map');
+            }
+            loadResearchMap();
+          } else {
+            mapView.classList.add('hidden');
+            listView.classList.remove('hidden');
+            updateButton(listBtn, true);
+            updateButton(mapBtn, false);
+            if (updateHash) {
+              history.replaceState(
+                null,
+                '',
+                window.location.pathname + window.location.search
+              );
+            }
+          }
+        };
+
+        listBtn.addEventListener('click', () => setView('list', true));
+        mapBtn.addEventListener('click', () => setView('map', true));
+
+        if (window.location.hash === '#map') {
+          setView('map', false);
+        }
+
+        window.addEventListener('hashchange', () => {
+          setView(window.location.hash === '#map' ? 'map' : 'list', false);
+        });
+      })();
+    </script>
+  )}
 </BaseLayout>

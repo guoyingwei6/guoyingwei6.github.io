@@ -38,10 +38,19 @@ export interface PublicationsSyncConfig {
   preprintPrefixes: string[];
 }
 
+export interface ResearchMapConfig {
+  enabled?: boolean;
+  layout?: 'auto' | 'overlap' | 'network' | 'bubbles';
+  timeline?: 'beside' | 'switch';
+  filterLabel?: string;
+  model?: string;
+}
+
 export interface PublicationsConfig {
   authorAliases: string[];
   recentLimit: number;
   sync: PublicationsSyncConfig;
+  researchMap?: ResearchMapConfig;
 }
 
 export interface SiteUrls {

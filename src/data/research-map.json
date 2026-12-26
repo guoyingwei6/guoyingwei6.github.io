@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "id": "population-adaptation",
+      "name": "Population & Adaptive Genomics",
+      "color": "#2563eb",
+      "locked": false
+    },
+    {
+      "id": "genotyping-arrays",
+      "name": "Genotyping & Breeding Arrays",
+      "color": "#0d9488",
+      "locked": false
+    },
+    {
+      "id": "assembly-traits",
+      "name": "Genome Assembly & Trait Genetics",
+      "color": "#d97706",
+      "locked": false
+    }
+  ],
+  "papers": {
+    "Ge_2025": {
+      "theme": "population-adaptation",
+      "also": [
+        "assembly-traits"
+      ],
+      "label": "Indicine cattle genome",
+      "where": [
+        "Cattle"
+      ],
+      "abstract": "Genomic research is currently undergoing a paradigm shift from reliance on a single reference sequence to the use of breed-specific genomes. Chinese indicine cattle (Bos taurus indicus), characterized by their notable tick resistance and heat tolerance, display extensively genetic diversity than taurine. Here, we generated a chromosome level genome assembly of Chinese indicine cattle, achieving a contiguity N50 of 90.92 Mb and an overall size of 2.91 Gb, utilizing PacBio high-fidelity (HiFi) sequencing complemented by Hi-C sequencing technology. The assembly is characterized by near-complete chromosomes, telomeres, and less gaps. Utilizing this highly quality assembly, we explored the phylogenetic relationship and speciation time. The gene family and selection signatures analyses indicated that candidate genes and biosynthetic pathways potentially contributing to disease immunity and thermotolerance of indicine cattle. Altogether, this study enriches the bovine pangenome repository and advances our understanding of the complex evolutionary patterns and distinctive adaptation traits of Chinese indicine cattle.",
+      "abstractChecked": true,
+      "locked": false
+    },
+    "Guo_2025": {
+      "theme": "population-adaptation",
+      "label": "Leiqiong cattle",
+      "where": [
+        "Cattle"
+      ],
+      "abstract": "Long-term geographic isolation and breeding programs both influence population characteristics. Leiqiong cattle, a native breed from the southernmost region of China, are renowned for disease and heat resistance, with two subgroups on Hainan Island and the Leizhou Peninsula. However, the genomic differences between them remain unexplored. In this study, we conducted genomic comparisons using whole-genome sequencing data from the two subgroups of Leiqiong cattle and three commercial breeds to assess their population structures. Leiqiong cattle in Hainan exhibited lower genetic diversity and a pure ancestral content due to their isolation from the mainland. In contrast, the subgroup in Guangdong displayed higher genetic diversity and mixed ancestry, influenced by the intrusion of commercial breeds. The genetic divergence between them was evaluated by estimating a genetic distance of 0.08 and a split time of 3400 to 4250 years ago, highlighting the role of geographical barriers in speciation. Notably, two candidate genes were identified through selection sweeps, including PIP4K2A, potentially related to immunity, and TNFSF4, possibly involved in hair follicle development. Our findings reveal the different genetic structures and genomic characteristics in the two subgroups of Leiqiong cattle, providing valuable insights into their evolutionary history and establishing a foundation for future breeding strategies.",
+      "abstractChecked": true,
+      "locked": false
+    },
+    "Chen_2024": {
+      "theme": "genotyping-arrays",
+      "label": "Cattle liquid chip",
+      "where": [
+        "Cattle"
+      ],
+      "abstract": "Large‐scale genotyping at a low cost is crucial for molecular breeding of livestock. In this study, the Cattle110K capture chip was developed, based on the genotyping by target sequencing system. The chip panel included 112,180 single necleotide polymorphisms (SNPs), from potential functional regions screened by genome‐wide associated study, BayesB, expression quantitative trait loci‐mapping, ATAC‐seq, and reported functional markers. All the SNPs on the panel were distributed evenly on the cattle genome, with more than 99% of the markers having a minor allele frequency greater than 0.05. Assessment results indicated that a total of 1.2 M high‐quality SNPs were identified in the 110 K regions, averaging approximately 10 SNPs per target sequence. The genotype consistency for the repetitive samples using the Cattle110K liquid chip was 99.21% while the concordance between the Illumina BovineHD BeadChip and this chip averaged 98.17%. A significant association signal for slaughter weight and carcass length was identified on 37.3–41.5 Mb of chromosome 6, pinpointing the NCAPG‐LCORL locus. This locus has previously been associated with meat and carcass traits in cattle. Additionally, novel candidate regions were identified around 3.4 Mb of chromosome 13 and 73.5 Mb of chromosome 8, significantly correlated with hip height and marbling score, respectively. We compared the accuracy of genomic estimated breeding values between the Illumina BovineHD BeadChip and this chip. The results demonstrated that the Cattle110K capture chip had a comparable ability in genomic prediction to the Illumina BovineHD BeadChip. Advances in using the cost‐effective liquid capture chip are expected to accelerate the genetic progress of cattle in the coming years.",
+      "abstractChecked": true,
+      "locked": false
+    },
+    "Yao_2023": {
+      "theme": "population-adaptation",
+      "label": "BoHuai goat",
+      "where": [
+        "Sheep & Goat"
+      ],
+      "abstract": "BACKGROUND: Cross breeding is an important way to improve livestock performance. As an important livestock and poultry resource in Henan Province of China, Bohuai goat was formed by crossing Boer goat and Huai goat. After more than 20 years of breeding, BoHuai goats showed many advantages, such as fast growth, good reproductive performance, and high meat yield. In order to better develop and protect Bohuai goats, we sequenced the whole genomes of 30 BoHuai goats and 5 Huai goats to analyze the genetic diversity, population structure and genomic regions under selection of BoHuai goat. Furthermore, we used 126 published genomes of world-wide goat to characterize the genomic variation of BoHuai goat. RESULTS: The results showed that the nucleotide diversity of BoHuai goats was lower and the degree of linkage imbalance was higher than that of other breeds. The analysis of population structure showed that BoHuai goats have obvious differences from other goat breeds. In addition, the BoHuai goat is more closely related to the Boer goat than the Huai goat and is highly similar to the Boer goat. Group by selection signal in the BoHuai goat study, we found that one region on chromosome 7 shows a very strong selection signal, which suggests that it could well be the segment region under the intense artificial selection results. Through selective sweeps, we detected some genes related to important traits such as lipid metabolism (LDLR, STAR, ANGPTL8), fertility (STAR), and disease resistance (CD274, DHPS, PDCD1LG2). CONCLUSION: In this paper, we elucidated the genomic variation, ancestry composition, and selective signals related to important economic traits in BoHuai goats. Our studies on the genome of BoHuai goats will not only help to understand the characteristics of the crossbred but also provide a basis for the improvement of cross-breeding programs.",
+      "abstractChecked": true,
+      "locked": false
+    },
+    "Cheng_2023": {
+      "theme": "population-adaptation",
+      "label": "Wild sheep introgression",
+      "where": [
+        "Sheep & Goat"
+      ],
+      "abstract": "The worldwide sheep population comprises more than 1000 breeds. Together, these exhibit a considerable morphological diversity, which has not been extensively investigated at the molecular level. Here, we analyze whole-genome sequencing individuals of 1,098 domestic sheep from 154 breeds, and 69 wild sheep from seven Ovis species. On average, we detected 6.8%, 1.0% and 0.2% introgressed sequence in domestic sheep originating from Iranian mouflon, urial and argali, respectively, with rare introgressions from other wild species. Interestingly, several introgressed haplotypes contributed to the morphological differentiations across sheep breeds, such as a RXFP2 haplotype from Iranian mouflon conferring the spiral horn trait, a MSRB3 haplotype from argali strongly associated with ear morphology, and a VPS13B haplotype probably originating from urial and mouflon possibly associated with facial traits. Our results reveal that introgression events from wild Ovis species contributed to the high rate of morphological differentiation in sheep breeds, but also to individual variation within breeds. We propose that long divergent haplotypes are a ubiquitous source of phenotypic variation that allows adaptation to a variable environment, and that these remain intact in the receiving population probably due to reduced recombination.",
+      "abstractChecked": true,
+      "locked": false
+    },
+    "Xu_2022": {
+      "theme": "assembly-traits",
+      "label": "Goat wattles GWAS",
+      "where": [
+        "Sheep & Goat"
+      ],
+      "abstract": "Dairy goats are significant livestock that provide high-quality milk sources in the world. The wattles trait is an evident phenotypic character on the neck of a dairy goat, which is considered to be under genetic control. We collected samples of 189 dairy goats, including 94 with wattles and 95 without wattles, from four different farms and multiple dairy goat breeds. The samples were genotyped with the GeneSeek Genomic Profiler Goat 70 K SNP chip. Genome-wide association studies (GWAS) in wattles have identified associations with single nucleotide polymorphisms (SNPs) at chromosome 10. In this area, an extremely strong association locus was assigned to FMN1 (Formin 1) belongs to the formin homology family and is associated with limb deformity, other candidate genes of interest confirmed for wattles were ARHGAP11A (Rho GTPase Activating Protein 11 A) and GJD2 (Gap Junction Protein Delta 2). Meanwhile, we found the presence or absence of wattles had no significant effect on milk yield. This research will provide genetic resources useful to explore genetic factors affecting the trait.",
+      "abstractChecked": true,
+      "locked": false
+    },
+    "Guo_2022": {
+      "theme": "genotyping-arrays",
+      "also": [
+        "assembly-traits"
+      ],
+      "label": "Sheep SNP array",
+      "where": [
+        "Sheep & Goat"
+      ],
+      "abstract": "The efficiency of molecular breeding largely depends on inexpensive genotyping arrays. In this study, we aimed to develop an ovine high-resolution multiple-single-nucleotide polymorphism (SNP) capture array, based on genotyping by target sequencing (GBTS) system with capture-in-solution (liquid chip) technology. All the markers were from 40K captured regions, including genes located within selective sweep regions, breed-specific regions, quantitative trait loci (QTL), and the potential functional SNPs on the sheep genome. The results showed that a total of 210K high-quality SNPs were identified in the 40K regions, indicating a high average capture ratio (99.7%) for the target genomic regions. Using genotyped data (n = 317) from liquid chip technology, we further performed genome-wide association studies (GWAS) to detect the genetic loci affecting sheep hair types and teat number. A single signiﬁcant association signal for hair types was identified on 6.7-7.1 Mb of chromosome 25. The IRF2BP2 gene (chr25: 7,067,974-7,071,785), which is located within this genomic region, has been previously known to be involved in hair/wool traits in sheep. The results further showed a new candidate region around 26.4 Mb of chromosome 13, between the ARHGAP21 and KIAA1217 genes, that was significantly related to teat number in sheep. The haplotype patterns of this region also showed differences in animals with 2, 3, or 4 teats. Advances in using the high-accuracy and low-cost liquid chip are expected to accelerate sheep genomic and breeding studies in the coming years.",
+      "abstractChecked": true,
+      "locked": false
+    },
+    "Wang_2022_JAS": {
+      "theme": "genotyping-arrays",
+      "also": [
+        "assembly-traits"
+      ],
+      "label": "Chicken liquid chip",
+      "where": [
+        "Chicken"
+      ],
+      "abstract": "Increasing evidence indicates that the missing sequences and genes in the chicken reference genome are involved in many crucial biological pathways, including metabolism and immunity. The low detection rate of novel sequences by resequencing hindered the acquisition of these sequences and the exploration of the relationship between new genes and economic traits. To improve the capture ratio of novel sequences, a 48K liquid chip including 25K from the reference sequence and 23K from the novel sequence was designed. The assay was tested on a panel of 218 animals from 5 chicken breeds. The average capture ratio of the reference sequence was 99.55%, and the average sequencing depth of the target sites was approximately 187X, indicating a good performance and successful application of liquid chips in farm animals. For the target region in the novel sequence, the average capture ratio was 33.15% and the average sequencing depth of target sites was approximately 60X, both of which were higher than that of resequencing. However, the different capture ratios and capture regions among varieties and individuals proved the difficulty of capturing these regions with complex structures. After genotyping, GWAS showed variations in novel sequences potentially relevant to immune-related traits. For example, a SNP close to the differentiation of lymphocyte-related gene IGHV3-23-like was associated with the H/L ratio. These results suggest that targeted capture sequencing is a preferred method to capture these sequences with complex structures and genes potentially associated with immune-related traits.",
+      "abstractChecked": true,
+      "locked": false
+    },
+    "Li_2022": {
+      "theme": "assembly-traits",
+      "label": "20 chicken genomes",
+      "where": [
+        "Chicken"
+      ],
+      "abstract": "The gene numbers and evolutionary rates of birds were assumed to be much lower than those of mammals, which is in sharp contrast to the huge species number and morphological diversity of birds. It is, therefore, necessary to construct a complete avian genome and analyze its evolution. We constructed a chicken pan-genome from 20 de novo assembled genomes with high sequencing depth, and identified 1,335 protein-coding genes and 3,011 long noncoding RNAs not found in GRCg6a. The majority of these novel genes were detected across most individuals of the examined transcriptomes but were seldomly measured in each of the DNA sequencing data regardless of Illumina or PacBio technology. Furthermore, different from previous pan-genome models, most of these novel genes were overrepresented on chromosomal subtelomeric regions and microchromosomes, surrounded by extremely high proportions of tandem repeats, which strongly blocks DNA sequencing. These hidden genes were proved to be shared by all chicken genomes, included many housekeeping genes, and enriched in immune pathways. Comparative genomics revealed the novel genes had 3-fold elevated substitution rates than known ones, updating the knowledge about evolutionary rates in birds. Our study provides a framework for constructing a better chicken genome, which will contribute toward the understanding of avian evolution and the improvement of poultry breeding.",
+      "abstractChecked": true,
+      "locked": false
+    },
+    "Wang_2022_JGG": {
+      "theme": "assembly-traits",
+      "label": "Sheep tail ASE/splicing",
+      "where": [
+        "Sheep & Goat"
+      ],
+      "abstract": "",
+      "abstractChecked": true,
+      "locked": false
+    },
+    "Zheng_2020": {
+      "theme": "population-adaptation",
+      "label": "Goat domestication",
+      "where": [
+        "Sheep & Goat"
+      ],
+      "abstract": "Goat domestication was critical for agriculture and civilization, but its underlying genetic changes and selection regimes remain unclear. Here, we analyze the genomes of worldwide domestic goats, wild caprid species, and historical remains, providing evidence of an ancient introgression event from a West Caucasian tur-like species to the ancestor of domestic goats. One introgressed locus with a strong signature of selection harbors the MUC6 gene, which encodes a gastrointestinally secreted mucin. Experiments revealed that the nearly fixed introgressed haplotype confers enhanced immune resistance to gastrointestinal pathogens. Another locus with a strong signal of selection may be related to behavior. The selected alleles at these two loci emerged in domestic goats at least 7200 and 8100 years ago, respectively, and increased to high frequencies concurrent with the expansion of the ubiquitous modern mitochondrial haplogroup A. Tracking these archaeologically cryptic evolutionary transformations provides new insights into the mechanisms of animal domestication.",
+      "abstractChecked": true,
+      "locked": false
+    }
+  }
+}

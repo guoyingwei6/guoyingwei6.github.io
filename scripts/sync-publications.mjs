@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { siteConfig } from '../site.config.mjs';
+import { syncResearchMapData } from './research-map/classify.mjs';
 
 const syncConfig = siteConfig.publications?.sync ?? {};
 const ORCID = String(syncConfig.orcid ?? '').trim();
@@ -29,6 +30,7 @@ function getSiteHost() {
 const SITE_HOST = getSiteHost();
 const USER_AGENT = MAILTO ? `${SITE_HOST} (mailto:${MAILTO})` : SITE_HOST;
 const BIB_PATH = path.resolve(process.cwd(), 'src/data/publications.bib');
+const MAP_PATH = path.resolve(process.cwd(), 'src/data/research-map.json');
 const DRY_RUN = process.argv.includes('--dry-run');
 
 function normalizeDoi(raw) {
@@ -162,11 +164,6 @@ console.log(
   `Existing: ${existingDois.size} | OpenAlex(id): ${oaById.size} | OpenAlex(orcid): ${oaByOrcid.size} | ORCID: ${orcidDois.size} | New: ${newDois.length}`,
 );
 
-if (newDois.length === 0) {
-  writeOutput(0);
-  process.exit(0);
-}
-
 const addedEntries = [];
 for (let i = 0; i < newDois.length; i += 1) {
   const doi = newDois[i];
@@ -179,11 +176,28 @@ for (let i = 0; i < newDois.length; i += 1) {
   addedEntries.push(entry);
 }
 
-if (!DRY_RUN) {
-  const updated = `${addedEntries.join('\n\n')}\n\n${existingContent.trimStart()}`;
-  writeFileSync(BIB_PATH, updated, 'utf-8');
-} else {
-  console.log('Dry-run mode: publications.bib was not modified.');
+if (addedEntries.length > 0) {
+  if (!DRY_RUN) {
+    const updated = `${addedEntries.join('\n\n')}\n\n${existingContent.trimStart()}`;
+    writeFileSync(BIB_PATH, updated, 'utf-8');
+  } else {
+    console.log('Dry-run mode: publications.bib was not modified.');
+  }
 }
 
-writeOutput(addedEntries.length);
+let mapResult = { changed: false, classifiedCount: 0 };
+if (siteConfig.publications?.researchMap?.enabled !== false) {
+  mapResult = await syncResearchMapData({
+    bibPath: BIB_PATH,
+    mapJsonPath: MAP_PATH,
+    userAgent: USER_AGENT,
+    mailto: MAILTO,
+    model: siteConfig.publications?.researchMap?.model || 'openai/gpt-4.1-mini',
+    githubToken: process.env.GITHUB_TOKEN || process.env.MODELS_TOKEN || '',
+    dryRun: DRY_RUN,
+  });
+  console.log(`Research map: changed=${mapResult.changed}, classified=${mapResult.classifiedCount}`);
+}
+
+const totalChanged = addedEntries.length + (mapResult.changed ? 1 : 0);
+writeOutput(totalChanged);
