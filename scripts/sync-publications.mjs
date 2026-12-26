@@ -1,12 +1,34 @@
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { siteConfig } from '../site.config.mjs';
 
-const ORCID = '0000-0003-4236-0111';
-const OPENALEX_AUTHOR_ID = 'A5038391614';
-const MAILTO = 'guoyingwei@caas.cn';
-const USER_AGENT = `academic.guoyingwei.top (mailto:${MAILTO})`;
+const syncConfig = siteConfig.publications?.sync ?? {};
+const ORCID = String(syncConfig.orcid ?? '').trim();
+const OPENALEX_AUTHOR_ID = String(syncConfig.openAlexAuthorId ?? '').trim();
+const MAILTO = String(syncConfig.mailto ?? '').trim();
+const PREPRINT_PREFIXES = Array.isArray(syncConfig.preprintPrefixes)
+  ? syncConfig.preprintPrefixes
+      .map((prefix) => String(prefix ?? '').trim().toLowerCase())
+      .filter(Boolean)
+  : [];
+
+function getSiteHost() {
+  for (const raw of [siteConfig.urls?.cloudflarePages, siteConfig.urls?.githubPages]) {
+    const candidate = String(raw ?? '').trim();
+    if (!candidate) continue;
+    try {
+      const { host } = new URL(candidate);
+      if (host) return host;
+    } catch {
+      // Ignore invalid URL and try the next candidate.
+    }
+  }
+  return 'publications-sync';
+}
+
+const SITE_HOST = getSiteHost();
+const USER_AGENT = MAILTO ? `${SITE_HOST} (mailto:${MAILTO})` : SITE_HOST;
 const BIB_PATH = path.resolve(process.cwd(), 'src/data/publications.bib');
-const PREPRINT_PREFIXES = ['10.1101/', '10.21203/', '10.20944/'];
 const DRY_RUN = process.argv.includes('--dry-run');
 
 function normalizeDoi(raw) {
@@ -49,7 +71,8 @@ async function fetchJson(url, headers = {}) {
 }
 
 async function fetchOpenAlexDois(filter) {
-  const url = `https://api.openalex.org/works?filter=${encodeURIComponent(filter)}&per-page=200&select=doi,type,title,publication_year&mailto=${encodeURIComponent(MAILTO)}`;
+  const mailtoParam = MAILTO ? `&mailto=${encodeURIComponent(MAILTO)}` : '';
+  const url = `https://api.openalex.org/works?filter=${encodeURIComponent(filter)}&per-page=200&select=doi,type,title,publication_year${mailtoParam}`;
   const data = await fetchJson(url);
   const dois = new Set();
   for (const work of data.results ?? []) {
@@ -117,13 +140,19 @@ function writeOutput(addedCount) {
   appendFileSync(process.env.GITHUB_OUTPUT, `added=${addedCount}\n`, 'utf-8');
 }
 
+if (!ORCID && !OPENALEX_AUTHOR_ID) {
+  console.log('No ORCID or OpenAlex author ID configured in site.config.mjs; skipping publications sync.');
+  writeOutput(0);
+  process.exit(0);
+}
+
 const existingContent = readFileSync(BIB_PATH, 'utf-8');
 const { keys: seenKeys, dois: existingDois } = parseExistingBib(existingContent);
 
 const [oaById, oaByOrcid, orcidDois] = await Promise.all([
-  fetchOpenAlexDois(`author.id:${OPENALEX_AUTHOR_ID}`),
-  fetchOpenAlexDois(`author.orcid:${ORCID}`),
-  fetchOrcidDois(),
+  OPENALEX_AUTHOR_ID ? fetchOpenAlexDois(`author.id:${OPENALEX_AUTHOR_ID}`) : Promise.resolve(new Set()),
+  ORCID ? fetchOpenAlexDois(`author.orcid:${ORCID}`) : Promise.resolve(new Set()),
+  ORCID ? fetchOrcidDois() : Promise.resolve(new Set()),
 ]);
 
 const discoveredDois = new Set([...oaById, ...oaByOrcid, ...orcidDois]);

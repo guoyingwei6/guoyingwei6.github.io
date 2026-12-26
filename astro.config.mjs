@@ -8,9 +8,13 @@ import {
   remarkMathCompat,
   rehypeExternalImages,
 } from "./src/lib/obsidian-markdown.mjs";
+import { siteConfig } from "./site.config.mjs";
 
 export default defineConfig({
-  site: process.env.CF_PAGES ? "https://academic.guoyingwei.top" : "https://guoyingwei6.github.io",
+  site:
+    process.env.CF_PAGES && siteConfig.urls.cloudflarePages
+      ? siteConfig.urls.cloudflarePages
+      : siteConfig.urls.githubPages || siteConfig.urls.cloudflarePages,
   output: "static",
   integrations: [sitemap()],
   vite: {

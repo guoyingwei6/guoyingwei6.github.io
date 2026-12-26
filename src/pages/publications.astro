@@ -1,16 +1,17 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getAllPublications, groupByYear, isHighlightedAuthor } from '../lib/publications';
+import { site } from '../lib/site';
 
 const allPublications = getAllPublications();
 const yearGroups = groupByYear(allPublications);
 ---
 
 <BaseLayout
-  title="Publications - Yingwei Guo"
+  title={`Publications - ${site.profile.name}`}
   lang="en"
   wide={true}
-  description="Peer-reviewed publications by Yingwei Guo in livestock population genomics and animal genetics."
+  description={site.seo.publicationsDescription}
 >
   <h1 class="text-[28px] font-semibold tracking-tight leading-tight text-[var(--fg)]">
     Publications

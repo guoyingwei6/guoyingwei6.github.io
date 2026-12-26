@@ -1,19 +1,19 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import avatar from '../assets/avatar.jpg';
-import { profile } from '../data/profile';
+import { profile, site } from '../lib/site';
 import { getRecentPublications, isHighlightedAuthor } from '../lib/publications';
 
-const recentPublications = getRecentPublications(5);
+const recentPublications = getRecentPublications(site.publications.recentLimit);
 const profileLinks = profile.googleScholarUrl
   ? [...profile.links, { label: 'Google Scholar', href: profile.googleScholarUrl, external: true }]
   : profile.links;
 ---
 
 <BaseLayout
-  title="Yingwei Guo"
+  title={profile.name}
   lang="en"
-  description="Yingwei Guo, Postdoctoral Researcher in livestock population genomics at IAS-CAAS, Beijing."
+  description={site.seo.homeDescription}
 >
   <section class="pb-10">
     <div class="flex flex-col gap-6 sm:flex-row sm:items-center">

@@ -2,6 +2,7 @@
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getAllNotes, type NoteItem } from '../../lib/notes';
+import { site } from '../../lib/site';
 
 export async function getStaticPaths() {
 	const notes = await getAllNotes();
@@ -25,7 +26,7 @@ const noteLang = /[\u3400-\u9fff]/.test(`${note.title} ${note.entry.body ?? ''}`
 ---
 
 <BaseLayout
-	title={`${note.title} - Yingwei Guo`}
+	title={`${note.title} - ${site.profile.name}`}
 	description={note.description}
 	lang="en"
 	wide={true}

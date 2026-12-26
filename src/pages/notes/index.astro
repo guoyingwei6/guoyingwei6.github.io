@@ -1,20 +1,21 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getAllNotes, groupNotesByYear } from '../../lib/notes';
+import { site } from '../../lib/site';
 
 const notes = await getAllNotes();
 const yearGroups = groupNotesByYear(notes);
 ---
 
 <BaseLayout
-	title="Notes - Yingwei Guo"
-	description="Notes on bioinformatics, research workflows, and technical tooling."
+	title={`Notes - ${site.profile.name}`}
+	description={site.seo.notesDescription}
 	lang="en"
 >
 	<header class="mb-8">
 		<h1 class="text-[28px] font-semibold tracking-tight leading-tight text-[var(--fg)]">Notes</h1>
 		<p class="mt-2 text-[16px] leading-[1.7] text-[var(--muted)]">
-			Notes on bioinformatics, research workflows, and technical tooling.
+			{site.seo.notesDescription}
 		</p>
 	</header>
 

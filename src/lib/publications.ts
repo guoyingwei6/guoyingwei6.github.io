@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Cite } from '@citation-js/core';
 import '@citation-js/plugin-bibtex';
-import { AUTHOR_ALIASES } from '../data/publications.meta';
+import { site } from './site';
 
 export interface Publication {
   key: string;
@@ -229,13 +229,13 @@ export function getAllPublications(): Publication[] {
   return cachedPublications;
 }
 
-export function getRecentPublications(limit = 5): Publication[] {
+export function getRecentPublications(limit = site.publications.recentLimit): Publication[] {
   return getAllPublications().slice(0, limit);
 }
 
 export function isHighlightedAuthor(authorName: string): boolean {
   const normalized = authorName.trim().toLowerCase();
-  return AUTHOR_ALIASES.some((alias) => alias.trim().toLowerCase() === normalized);
+  return site.publications.authorAliases.some((alias) => alias.trim().toLowerCase() === normalized);
 }
 
 export function groupByYear(pubs: Publication[]): YearGroup[] {

@@ -1,8 +1,9 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { site } from "../lib/site";
 ---
 
-<BaseLayout title="404 - Yingwei Guo" description="Page not found." pagefindIgnore={true}>
+<BaseLayout title={`404 - ${site.profile.name}`} description="Page not found." pagefindIgnore={true}>
   <section class="py-12">
     <h1 class="text-[28px] font-bold tracking-[-0.025em] leading-tight text-[var(--fg)] m-0">
       Page not found

@@ -1,24 +1,26 @@
+---
+import { site } from "../lib/site";
+---
+
 <footer class="border-t border-[var(--border)] mt-16">
   <div class="w-full max-w-[1040px] mx-auto px-5 sm:px-6 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[13.5px] text-[var(--muted)]">
-    <span>© Yingwei Guo</span>
-    <div class="flex items-center gap-2">
-      <a
-        href="https://moireblog.guoyingwei.top"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="no-underline hover:text-[var(--fg)] transition-colors"
-      >
-        Jottings
-      </a>
-      <span aria-hidden="true">·</span>
-      <a
-        href="https://photos.guoyingwei.top"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="no-underline hover:text-[var(--fg)] transition-colors"
-      >
-        Photos
-      </a>
-    </div>
+    <span>© {site.profile.name}</span>
+    {site.footerLinks.length > 0 && (
+      <div class="flex items-center gap-2">
+        {site.footerLinks.map((link, idx) => (
+          <>
+            {idx > 0 && <span aria-hidden="true">·</span>}
+            <a
+              href={link.href}
+              target={link.external !== false ? "_blank" : undefined}
+              rel={link.external !== false ? "noopener noreferrer" : undefined}
+              class="no-underline hover:text-[var(--fg)] transition-colors"
+            >
+              {link.label}
+            </a>
+          </>
+        ))}
+      </div>
+    )}
   </div>
 </footer>

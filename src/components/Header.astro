@@ -1,4 +1,6 @@
 ---
+import { site } from "../lib/site";
+
 const pathname = Astro.url.pathname;
 const isPublications = pathname.startsWith("/publications");
 const isNotes = pathname.startsWith("/notes");
@@ -10,7 +12,7 @@ const isNotes = pathname.startsWith("/notes");
       href="/"
       class="text-[14.5px] sm:text-[17.5px] font-bold tracking-[-0.02em] text-[var(--fg)] no-underline hover:text-[var(--accent)] whitespace-nowrap shrink-0"
     >
-      Yingwei Guo
+      {site.profile.name}
     </a>
 
     <nav aria-label="Primary" class="flex items-center gap-2 sm:gap-5 shrink-0">

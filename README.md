@@ -15,14 +15,15 @@ Minimalist static academic homepage and technical notes site built with Astro.
 ```text
 .
 ├── astro.config.mjs                 # Astro, Markdown, and site URL config
+├── site.config.mjs                  # Single config source for URLs, profile, SEO, footer links, author aliases, and publications sync
 ├── scripts/sync-publications.mjs    # OpenAlex + ORCID -> CrossRef BibTeX sync
 ├── .github/workflows/
 │   ├── deploy.yml                   # GitHub Pages deployment
 │   └── sync-publications.yml        # Monthly publications sync workflow
 └── src/
     ├── content/notes/               # Markdown notes (published via Obsidian Enveloppe)
-    ├── data/                        # Profile, publications.bib, and author aliases
-    ├── lib/                         # Notes routing, BibTeX parser, Obsidian Markdown plugins
+    ├── data/                        # publications.bib
+    ├── lib/                         # Typed site config, notes routing, BibTeX parser, Obsidian Markdown plugins
     └── pages/                       # Home, Publications, and Notes routes
 ```
 
@@ -39,9 +40,15 @@ pnpm build    # Build static site and generate Pagefind search index
 pnpm preview  # Preview the production build locally (with search)
 ```
 
+## Customization
+
+- Edit `site.config.mjs` for site URLs, profile, SEO descriptions, footer links, author aliases, and OpenAlex/ORCID sync IDs.
+- Replace `src/assets/avatar.jpg` and `public/favicon.svg`.
+- Replace `src/data/publications.bib` and Markdown notes under `src/content/notes/`.
+
 ## Content & Deployment
 
-- **Profile & Publications**: Edit `src/data/profile.ts` and `src/data/publications.bib` (or run `node scripts/sync-publications.mjs --dry-run` to check for new DOIs).
+- **Profile & Publications**: Edit `site.config.mjs` and `src/data/publications.bib` (or run `node scripts/sync-publications.mjs --dry-run` to check for new DOIs).
 - **Notes**: Add Markdown files under `src/content/notes/` with a valid date (`date`, `mp_publish_date`, `created`, or `updated`). Notes with `site_publish: false` are excluded at build time.
 - **Deployment**: Supports static deployment via Cloudflare Pages (`pnpm build` -> `dist`) and GitHub Pages (`.github/workflows/deploy.yml`).
 
