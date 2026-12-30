@@ -4,6 +4,7 @@ dist/
 .DS_Store
 .jekyll-cache/
 _site/
+public/katex/
 public/research-map.js
 __pycache__/
 *.pyc

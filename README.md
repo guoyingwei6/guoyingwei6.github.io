@@ -9,7 +9,7 @@ Minimalist static academic homepage and technical notes site built with Astro.
 - **Obsidian-Compatible Markdown**: Supports KaTeX math, dual-theme Shiki syntax highlighting, callouts, wikilinks, highlights, and on-demand Mermaid diagrams.
 - **Automated Publications Sync**: Parses BibTeX (`src/data/publications.bib`) at build time and syncs new DOIs monthly from OpenAlex, ORCID, and CrossRef via GitHub Actions.
 - **Interactive Research Map**: Lazy-loaded `List / Map` toggle on Publications with adaptive layouts, linked timeline, species filters, and fully local auto-evolving topic clustering.
-- **Typography & Theming**: Self-hosted fonts (`DM Sans`, `Noto Sans SC`, `Lilex`) with light and dark mode support.
+- **Typography & Theming**: Self-hosted variable fonts (`DM Sans`, `Lilex`) with native system CJK fallback, plus light and dark mode support.
 
 ## Project Structure
 
@@ -20,14 +20,16 @@ Minimalist static academic homepage and technical notes site built with Astro.
 ├── scripts/
 │   ├── build-research-map.mjs       # Build-time research map bundle generator
 │   ├── prepare-avatar.mjs           # Crop, compress, and strip EXIF for avatar images
+│   ├── prepare-katex.mjs            # Copy woff2-only KaTeX CSS and fonts into public/katex/
 │   ├── research-map/                # Theme classification, layout, and renderer modules
+│   ├── sync-image-dimensions.mjs    # Probe external note image dimensions into src/data/
 │   └── sync-publications.mjs        # OpenAlex + ORCID -> CrossRef BibTeX sync
 ├── .github/workflows/
 │   ├── deploy.yml                   # GitHub Pages deployment
 │   └── sync-publications.yml        # Monthly publications and research map sync workflow
 └── src/
     ├── content/notes/               # Markdown notes (published via Obsidian Enveloppe)
-    ├── data/                        # publications.bib and research-map.json
+    ├── data/                        # publications.bib, research-map.json, and image-dimensions.json
     ├── lib/                         # Typed site config, notes routing, BibTeX parser, Obsidian Markdown plugins
     └── pages/                       # Home, Publications, and Notes routes
 ```

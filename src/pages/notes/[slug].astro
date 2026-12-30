@@ -1,4 +1,7 @@
 ---
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getAllNotes, type NoteItem } from '../../lib/notes';
@@ -17,19 +20,38 @@ interface Props {
 }
 
 const { note } = Astro.props;
-const { Content, headings } = await render(note.entry);
+const { Content, headings, remarkPluginFrontmatter } = await render(note.entry);
 const tocHeadings = headings.filter(
 	(h) => (h.depth === 2 || h.depth === 3) && h.slug !== 'footnote-label',
 );
 const showToc = tocHeadings.length >= 2;
 const noteLang = /[\u3400-\u9fff]/.test(`${note.title} ${note.entry.body ?? ''}`) ? 'zh-CN' : 'en';
+const hasMath =
+	typeof remarkPluginFrontmatter?._hasKatex === 'boolean'
+		? remarkPluginFrontmatter._hasKatex
+		: /(\$\$|\$[^\s$]|\\\(|\\\[)/.test(note.entry.body ?? '');
+const preconnectOrigins = Array.isArray(remarkPluginFrontmatter?._preconnectOrigins)
+	? remarkPluginFrontmatter._preconnectOrigins.filter(
+			(origin): origin is string => typeof origin === 'string' && origin.length > 0,
+		)
+	: [];
+const katexCssPath = path.resolve(process.cwd(), 'public/katex/katex.min.css');
+const katexCssHash = existsSync(katexCssPath)
+	? createHash('sha256').update(readFileSync(katexCssPath)).digest('hex').slice(0, 8)
+	: '';
+const katexCssHref = katexCssHash
+	? `/katex/katex.min.css?v=${katexCssHash}`
+	: '/katex/katex.min.css';
 ---
 
 <BaseLayout
 	title={`${note.title} - ${site.profile.name}`}
 	description={note.description}
-	lang="en"
+	lang={noteLang}
 	wide={true}
+	hasMath={hasMath}
+	katexCssHref={katexCssHref}
+	preconnectOrigins={preconnectOrigins}
 >
 	<div class={showToc ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12 lg:items-start' : ''}>
 		<div class="min-w-0 max-w-[68ch]">
@@ -160,17 +182,71 @@ const noteLang = /[\u3400-\u9fff]/.test(`${note.title} ${note.entry.body ?? ''}`
 			setActive(current);
 		}
 
+		let scrollTicking = false;
+		const scheduleUpdate = () => {
+			if (scrollTicking) return;
+			scrollTicking = true;
+			requestAnimationFrame(() => {
+				scrollTicking = false;
+				updateFromScroll();
+			});
+		};
+
 		const observer = new IntersectionObserver(
-			() => updateFromScroll(),
+			() => scheduleUpdate(),
 			{ rootMargin: '-80px 0px -65% 0px', threshold: [0, 1] },
 		);
 
 		for (const h of headings) {
 			observer.observe(h);
 		}
-		window.addEventListener('scroll', updateFromScroll, { passive: true });
-		updateFromScroll();
+		window.addEventListener('scroll', scheduleUpdate, { passive: true });
+		requestAnimationFrame(() => updateFromScroll());
 	}
+
+	const enhanceCodeBlocks = () => {
+		const blocks = document.querySelectorAll<HTMLPreElement>('pre.astro-code');
+		if (blocks.length === 0) return;
+		blocks.forEach((pre) => {
+			if (pre.parentElement?.classList.contains('code-block-wrapper')) {
+				return;
+			}
+			const wrapper = document.createElement('div');
+			wrapper.className = 'code-block-wrapper';
+			pre.parentNode?.insertBefore(wrapper, pre);
+			wrapper.appendChild(pre);
+
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'code-copy-btn';
+			btn.setAttribute('data-pagefind-ignore', '');
+			btn.setAttribute('aria-label', 'Copy code');
+			btn.textContent = 'Copy';
+
+			let timer: number | undefined;
+			btn.addEventListener('click', async () => {
+				const code = pre.querySelector('code');
+				const text = (code ? code.textContent : pre.textContent) ?? '';
+				try {
+					await navigator.clipboard.writeText(text);
+					btn.textContent = 'Copied';
+					btn.dataset.state = 'copied';
+				} catch {
+					btn.textContent = 'Failed';
+					btn.dataset.state = 'error';
+				}
+				if (timer) window.clearTimeout(timer);
+				timer = window.setTimeout(() => {
+					btn.textContent = 'Copy';
+					delete btn.dataset.state;
+				}, 1600);
+			});
+
+			wrapper.appendChild(btn);
+		});
+	};
+
+	enhanceCodeBlocks();
 
 	const mermaidBlocks = Array.from(document.querySelectorAll<HTMLElement>('[data-mermaid]'));
 	if (mermaidBlocks.length > 0) {
@@ -201,6 +277,16 @@ const noteLang = /[\u3400-\u9fff]/.test(`${note.title} ${note.entry.body ?? ''}`
 					const { svg } = await mermaid.render(`mermaid-svg-${seq}-${i}`, code);
 					if (seq !== renderSeq) return;
 					el.innerHTML = svg;
+					const svgEl = el.querySelector('svg');
+					if (
+						svgEl &&
+						!svgEl.getAttribute('aria-label') &&
+						!svgEl.getAttribute('aria-labelledby') &&
+						!svgEl.querySelector('title')
+					) {
+						svgEl.setAttribute('role', 'img');
+						svgEl.setAttribute('aria-label', 'Diagram');
+					}
 					el.dataset.rendered = 'true';
 				} catch {
 					if (seq !== renderSeq) return;
@@ -213,12 +299,34 @@ const noteLang = /[\u3400-\u9fff]/.test(`${note.title} ${note.entry.body ?? ''}`
 			}
 		};
 
-		void renderMermaid();
-		new MutationObserver(() => {
+		let mermaidStarted = false;
+		const startMermaid = () => {
+			if (mermaidStarted) return;
+			mermaidStarted = true;
 			void renderMermaid();
-		}).observe(document.documentElement, {
-			attributes: true,
-			attributeFilter: ['data-theme'],
-		});
+			new MutationObserver(() => {
+				void renderMermaid();
+			}).observe(document.documentElement, {
+				attributes: true,
+				attributeFilter: ['data-theme'],
+			});
+		};
+
+		if ('IntersectionObserver' in window) {
+			const mermaidObserver = new IntersectionObserver(
+				(entries) => {
+					if (entries.some((entry) => entry.isIntersecting)) {
+						mermaidObserver.disconnect();
+						startMermaid();
+					}
+				},
+				{ rootMargin: '400px 0px' },
+			);
+			for (const el of mermaidBlocks) {
+				mermaidObserver.observe(el);
+			}
+		} else {
+			startMermaid();
+		}
 	}
 </script>

@@ -6,6 +6,12 @@ const isPublications = pathname.startsWith("/publications");
 const isNotes = pathname.startsWith("/notes");
 ---
 
+<div
+  id="header-scroll-sentinel"
+  aria-hidden="true"
+  data-pagefind-ignore
+  class="pointer-events-none absolute top-0 left-0 h-2 w-px"
+></div>
 <header class="site-header sticky top-0 z-40" id="site-header">
   <div class="w-full max-w-[1040px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3">
     <a
@@ -15,7 +21,7 @@ const isNotes = pathname.startsWith("/notes");
       {site.profile.name}
     </a>
 
-    <nav aria-label="Primary" class="flex items-center gap-2 sm:gap-5 shrink-0">
+    <nav aria-label="Primary" class="flex items-center gap-1.5 sm:gap-5 shrink-0">
       <a
         href="/publications/"
         aria-current={isPublications ? "page" : undefined}
@@ -43,7 +49,7 @@ const isNotes = pathname.startsWith("/notes");
         type="button"
         data-search-open
         aria-label="Search site"
-        class="inline-flex items-center justify-center gap-1.5 w-7 h-7 sm:w-auto sm:h-8 sm:px-2.5 rounded-md border border-[var(--border)] text-[13.5px] text-[var(--muted)] hover:text-[var(--fg)] hover:border-[var(--muted)] cursor-pointer transition-[color,border-color]"
+        class="inline-flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-8 sm:px-2.5 rounded-md border border-[var(--border)] text-[13.5px] text-[var(--muted)] hover:text-[var(--fg)] hover:border-[var(--muted)] cursor-pointer transition-[color,border-color]"
       >
         <svg
           width="14"
@@ -66,7 +72,7 @@ const isNotes = pathname.startsWith("/notes");
         type="button"
         id="theme-toggle"
         aria-label="Toggle color theme"
-        class="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-md text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface)] cursor-pointer transition-[color,background-color]"
+        class="inline-flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-md text-[var(--muted)] hover:text-[var(--fg)] hover:bg-[var(--surface)] cursor-pointer transition-[color,background-color]"
       >
         <svg
           class="icon-moon"
@@ -111,12 +117,13 @@ const isNotes = pathname.startsWith("/notes");
 
 <script>
   const header = document.getElementById("site-header");
-  const updateScrolled = () => {
-    if (!header) return;
-    header.dataset.scrolled = window.scrollY > 8 ? "true" : "false";
-  };
-  updateScrolled();
-  window.addEventListener("scroll", updateScrolled, { passive: true });
+  const sentinel = document.getElementById("header-scroll-sentinel");
+  if (header && sentinel && "IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => {
+      const next = entry.isIntersecting ? "false" : "true";
+      if (header.dataset.scrolled !== next) header.dataset.scrolled = next;
+    }).observe(sentinel);
+  }
 
   const toggle = document.getElementById("theme-toggle");
   toggle?.addEventListener("click", () => {

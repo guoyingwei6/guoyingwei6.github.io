@@ -16,6 +16,10 @@ export default defineConfig({
       ? siteConfig.urls.cloudflarePages
       : siteConfig.urls.githubPages || siteConfig.urls.cloudflarePages,
   output: "static",
+  prefetch: {
+    prefetchAll: true,
+    defaultStrategy: "hover",
+  },
   integrations: [sitemap()],
   vite: {
     plugins: [tailwindcss()],

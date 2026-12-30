@@ -227,6 +227,53 @@ function listMarkdownFiles(dir, rootDir, out = []) {
   return out;
 }
 
+const FRONTMATTER_READ_BYTES = 8192;
+const IMAGE_DIMENSIONS_PATH = path.join(REPO_ROOT, "src/data/image-dimensions.json");
+
+function readFrontmatterSlice(filePath) {
+  const fd = fs.openSync(filePath, "r");
+  try {
+    const buf = Buffer.allocUnsafe(FRONTMATTER_READ_BYTES);
+    const bytesRead = fs.readSync(fd, buf, 0, FRONTMATTER_READ_BYTES, 0);
+    return buf.toString("utf8", 0, bytesRead);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+let cachedImageDims = { mtimeMs: -1, size: -1, map: new Map() };
+function getImageDimensionsMap() {
+  try {
+    const stat = fs.statSync(IMAGE_DIMENSIONS_PATH);
+    if (stat.mtimeMs === cachedImageDims.mtimeMs && stat.size === cachedImageDims.size) {
+      return cachedImageDims.map;
+    }
+    const parsed = JSON.parse(fs.readFileSync(IMAGE_DIMENSIONS_PATH, "utf8"));
+    const map = new Map();
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      for (const [url, dims] of Object.entries(parsed)) {
+        if (
+          dims &&
+          typeof dims === "object" &&
+          typeof dims.w === "number" &&
+          typeof dims.h === "number" &&
+          Number.isFinite(dims.w) &&
+          Number.isFinite(dims.h) &&
+          dims.w > 0 &&
+          dims.h > 0
+        ) {
+          map.set(url, { w: dims.w, h: dims.h });
+        }
+      }
+    }
+    cachedImageDims = { mtimeMs: stat.mtimeMs, size: stat.size, map };
+    return map;
+  } catch {
+    cachedImageDims = { mtimeMs: -1, size: -1, map: new Map() };
+    return cachedImageDims.map;
+  }
+}
+
 let cachedNotesIndex = { expiresAt: 0, sig: "", byRelPath: new Map(), byBaseName: new Map() };
 function getPublishedNotesIndex() {
   const now = Date.now();
@@ -245,7 +292,7 @@ function getPublishedNotesIndex() {
 
   for (const f of files) {
     const id = f.rel.replace(/\.md$/i, "");
-    const raw = fs.readFileSync(f.full, "utf8");
+    const raw = readFrontmatterSlice(f.full);
     const data = parseFrontmatterWithJsYaml(raw);
     if (
       data.site_publish === false ||
@@ -1399,7 +1446,13 @@ function sanitizeRawHtml(raw) {
   return out;
 }
 
-function walkHast(node, headingIdMap) {
+function hasHastClass(cls, name) {
+  if (Array.isArray(cls)) return cls.includes(name);
+  if (typeof cls === "string") return cls.split(/\s+/).includes(name);
+  return false;
+}
+
+function walkHast(node, headingIdMap, state) {
   if (!node || typeof node !== "object") return;
   if (Array.isArray(node.children)) {
     node.children = node.children.filter(
@@ -1426,11 +1479,46 @@ function walkHast(node, headingIdMap) {
       node.properties.loading = "lazy";
       node.properties.decoding = "async";
       applyObsidianImageSize(node.properties);
+
+      const src = typeof node.properties.src === "string" ? node.properties.src.trim() : "";
+      if (/^https?:\/\//i.test(src) && state.externalImageOrigins.size < 2) {
+        try {
+          state.externalImageOrigins.add(new URL(src).origin);
+        } catch {
+          // Ignore malformed URLs
+        }
+      }
+
+      const dims = src ? state.imageDimensionsMap.get(src) : undefined;
+      if (dims && dims.w > 0 && dims.h > 0) {
+        const hasWidth =
+          node.properties.width !== undefined &&
+          node.properties.width !== null &&
+          node.properties.width !== "";
+        const hasHeight =
+          node.properties.height !== undefined &&
+          node.properties.height !== null &&
+          node.properties.height !== "";
+        if (!hasWidth && !hasHeight) {
+          node.properties.width = dims.w;
+          node.properties.height = dims.h;
+        } else if (hasWidth && !hasHeight) {
+          const widthNum = Number(node.properties.width);
+          if (Number.isFinite(widthNum) && widthNum > 0) {
+            node.properties.height = Math.max(1, Math.round((widthNum * dims.h) / dims.w));
+          }
+        }
+      }
     }
     const cls = node.properties?.className;
-    const isKatexMathml =
-      node.tagName === "span" &&
-      ((Array.isArray(cls) && cls.includes("katex-mathml")) || cls === "katex-mathml");
+    if (
+      hasHastClass(cls, "katex") ||
+      hasHastClass(cls, "katex-mathml") ||
+      hasHastClass(cls, "katex-display")
+    ) {
+      state.hasKatex = true;
+    }
+    const isKatexMathml = node.tagName === "span" && hasHastClass(cls, "katex-mathml");
     if (isKatexMathml) {
       node.properties = node.properties || {};
       node.properties["data-pagefind-ignore"] = "";
@@ -1438,14 +1526,23 @@ function walkHast(node, headingIdMap) {
   }
   if (Array.isArray(node.children)) {
     for (const child of node.children) {
-      walkHast(child, headingIdMap);
+      walkHast(child, headingIdMap, state);
     }
   }
 }
 
 export function rehypeExternalImages() {
-  return (tree) => {
+  return (tree, file) => {
     const headingIdMap = collectActualHeadingIds(tree);
-    walkHast(tree, headingIdMap);
+    const state = {
+      hasKatex: false,
+      externalImageOrigins: new Set(),
+      imageDimensionsMap: getImageDimensionsMap(),
+    };
+    walkHast(tree, headingIdMap, state);
+    if (file?.data?.astro?.frontmatter) {
+      file.data.astro.frontmatter._hasKatex = state.hasKatex;
+      file.data.astro.frontmatter._preconnectOrigins = [...state.externalImageOrigins];
+    }
   };
 }

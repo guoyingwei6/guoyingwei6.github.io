@@ -76,9 +76,45 @@
   const statusEl = document.getElementById("search-status");
   const resultsEl = document.getElementById("search-results");
 
+  const ACTIVE_RESULT_CLASSES = [
+    "bg-[var(--surface)]",
+    "outline-none",
+    "ring-1",
+    "ring-[var(--accent)]",
+  ];
+
   let pagefindPromise: Promise<PagefindModule | null> | null = null;
   let debounceTimer: number | undefined;
   let activeQueryToken = 0;
+  let selectedIndex = -1;
+
+  const getResultLinks = () =>
+    resultsEl ? Array.from(resultsEl.querySelectorAll<HTMLAnchorElement>("a")) : [];
+
+  const clearSelection = (links = getResultLinks()) => {
+    selectedIndex = -1;
+    for (const link of links) {
+      link.classList.remove(...ACTIVE_RESULT_CLASSES);
+      delete link.dataset.active;
+    }
+  };
+
+  const setSelection = (index: number, links = getResultLinks()) => {
+    if (links.length === 0) {
+      selectedIndex = -1;
+      return;
+    }
+    const nextIndex = ((index % links.length) + links.length) % links.length;
+    for (const link of links) {
+      link.classList.remove(...ACTIVE_RESULT_CLASSES);
+      delete link.dataset.active;
+    }
+    selectedIndex = nextIndex;
+    const activeLink = links[selectedIndex];
+    activeLink.classList.add(...ACTIVE_RESULT_CLASSES);
+    activeLink.dataset.active = "true";
+    activeLink.scrollIntoView({ block: "nearest" });
+  };
 
   const loadPagefind = () => {
     if (!pagefindPromise) {
@@ -139,6 +175,7 @@
     const trimmed = query.trim();
 
     if (!trimmed) {
+      selectedIndex = -1;
       resultsEl.replaceChildren();
       setStatus("Type to search publications and notes.");
       return;
@@ -149,6 +186,7 @@
     if (token !== activeQueryToken) return;
 
     if (!pf) {
+      selectedIndex = -1;
       resultsEl.replaceChildren();
       setStatus("Search index is unavailable. Run pnpm build to generate /pagefind/.");
       return;
@@ -162,12 +200,14 @@
       );
     } catch {
       if (token !== activeQueryToken) return;
+      selectedIndex = -1;
       resultsEl.replaceChildren();
       setStatus("Search failed. Please try again.");
       return;
     }
     if (token !== activeQueryToken) return;
 
+    selectedIndex = -1;
     resultsEl.replaceChildren();
 
     if (items.length === 0) {
@@ -208,6 +248,10 @@
     resultsEl.appendChild(frag);
   };
 
+  const prewarmPagefind = () => {
+    void loadPagefind();
+  };
+
   const openDialog = () => {
     if (!dialog || dialog.open) return;
     dialog.showModal();
@@ -222,9 +266,15 @@
 
   document.querySelectorAll("[data-search-open]").forEach((btn) => {
     btn.addEventListener("click", openDialog);
+    btn.addEventListener("mouseenter", prewarmPagefind, { once: true, passive: true });
+    btn.addEventListener("focusin", prewarmPagefind, { once: true, passive: true });
   });
 
   closeBtn?.addEventListener("click", closeDialog);
+
+  dialog?.addEventListener("close", () => {
+    clearSelection();
+  });
 
   dialog?.addEventListener("click", (event) => {
     if (event.target === dialog) {
@@ -232,7 +282,45 @@
     }
   });
 
+  dialog?.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    const links = getResultLinks();
+    if (links.length === 0) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setSelection(selectedIndex < 0 ? 0 : selectedIndex + 1, links);
+      return;
+    }
+
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setSelection(selectedIndex < 0 ? links.length - 1 : selectedIndex - 1, links);
+      return;
+    }
+
+    if (event.key === "Enter" && selectedIndex >= 0 && selectedIndex < links.length) {
+      const activeLink = links[selectedIndex];
+      const target = new URL(activeLink.href, window.location.href);
+      event.preventDefault();
+      if (
+        target.origin === window.location.origin &&
+        target.pathname === window.location.pathname &&
+        target.search === window.location.search &&
+        target.hash
+      ) {
+        closeDialog();
+        if (window.location.hash !== target.hash) {
+          window.location.hash = target.hash;
+        }
+      } else {
+        activeLink.click();
+      }
+    }
+  });
+
   input?.addEventListener("input", () => {
+    clearSelection();
     if (debounceTimer) window.clearTimeout(debounceTimer);
     debounceTimer = window.setTimeout(() => {
       void runSearch(input.value);

@@ -61,10 +61,52 @@ function parseExistingBib(content) {
   return { keys, dois };
 }
 
+const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+const MAX_RETRY_DELAY_MS = 15000;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getRetryDelayMs(res, attempt, baseDelayMs) {
+  const retryAfter = res?.headers?.get('retry-after')?.trim();
+  if (retryAfter && /^\d+(?:\.\d+)?$/.test(retryAfter)) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.min(seconds * 1000, MAX_RETRY_DELAY_MS);
+    }
+  }
+  return Math.min(baseDelayMs * 2 ** attempt, MAX_RETRY_DELAY_MS);
+}
+
+async function fetchWithRetry(url, options = {}, { maxRetries = 3, baseDelayMs = 800 } = {}) {
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    let res;
+    try {
+      res = await fetch(url, {
+        ...options,
+        signal: options.signal ?? AbortSignal.timeout(20000),
+      });
+    } catch (err) {
+      if (attempt >= maxRetries) throw err;
+      await sleep(Math.min(baseDelayMs * 2 ** attempt, MAX_RETRY_DELAY_MS));
+      continue;
+    }
+
+    if (RETRYABLE_STATUSES.has(res.status) && attempt < maxRetries) {
+      const delayMs = getRetryDelayMs(res, attempt, baseDelayMs);
+      await res.body?.cancel?.().catch(() => {});
+      await sleep(delayMs);
+      continue;
+    }
+
+    return res;
+  }
+}
+
 async function fetchJson(url, headers = {}) {
-  const res = await fetch(url, {
+  const res = await fetchWithRetry(url, {
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/json', ...headers },
-    signal: AbortSignal.timeout(20000),
   });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} fetching ${url}`);
@@ -107,9 +149,8 @@ async function fetchOrcidDois() {
 
 async function fetchCrossrefBibtex(doi) {
   const url = `https://api.crossref.org/works/${encodeURIComponent(doi)}/transform/application/x-bibtex`;
-  const res = await fetch(url, {
+  const res = await fetchWithRetry(url, {
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/x-bibtex' },
-    signal: AbortSignal.timeout(20000),
   });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} fetching BibTeX for DOI ${doi}`);
@@ -151,17 +192,46 @@ if (!ORCID && !OPENALEX_AUTHOR_ID) {
 const existingContent = readFileSync(BIB_PATH, 'utf-8');
 const { keys: seenKeys, dois: existingDois } = parseExistingBib(existingContent);
 
-const [oaById, oaByOrcid, orcidDois] = await Promise.all([
-  OPENALEX_AUTHOR_ID ? fetchOpenAlexDois(`author.id:${OPENALEX_AUTHOR_ID}`) : Promise.resolve(new Set()),
-  ORCID ? fetchOpenAlexDois(`author.orcid:${ORCID}`) : Promise.resolve(new Set()),
-  ORCID ? fetchOrcidDois() : Promise.resolve(new Set()),
-]);
+const sources = [];
+if (OPENALEX_AUTHOR_ID) {
+  sources.push({ name: 'OpenAlex(id)', promise: fetchOpenAlexDois(`author.id:${OPENALEX_AUTHOR_ID}`) });
+}
+if (ORCID) {
+  sources.push({ name: 'OpenAlex(orcid)', promise: fetchOpenAlexDois(`author.orcid:${ORCID}`) });
+  sources.push({ name: 'ORCID', promise: fetchOrcidDois() });
+}
 
-const discoveredDois = new Set([...oaById, ...oaByOrcid, ...orcidDois]);
+const sourceResults = await Promise.allSettled(sources.map((source) => source.promise));
+const sourceCounts = {
+  'OpenAlex(id)': 0,
+  'OpenAlex(orcid)': 0,
+  ORCID: 0,
+};
+const discoveredDois = new Set();
+const sourceFailures = [];
+
+for (let i = 0; i < sourceResults.length; i += 1) {
+  const result = sourceResults[i];
+  const { name } = sources[i];
+  if (result.status === 'fulfilled') {
+    sourceCounts[name] = result.value.size;
+    for (const doi of result.value) discoveredDois.add(doi);
+  } else {
+    const reason = result.reason instanceof Error ? result.reason.message : String(result.reason);
+    console.warn(`Warning: ${name} discovery failed: ${reason}`);
+    sourceCounts[name] = 'failed';
+    sourceFailures.push(`${name}: ${reason}`);
+  }
+}
+
+if (sourceFailures.length === sources.length) {
+  throw new Error(`All configured discovery sources failed (${sourceFailures.join('; ')})`);
+}
+
 const newDois = [...discoveredDois].filter((doi) => !existingDois.has(doi)).sort();
 
 console.log(
-  `Existing: ${existingDois.size} | OpenAlex(id): ${oaById.size} | OpenAlex(orcid): ${oaByOrcid.size} | ORCID: ${orcidDois.size} | New: ${newDois.length}`,
+  `Existing: ${existingDois.size} | OpenAlex(id): ${sourceCounts['OpenAlex(id)']} | OpenAlex(orcid): ${sourceCounts['OpenAlex(orcid)']} | ORCID: ${sourceCounts.ORCID} | New: ${newDois.length}`,
 );
 
 const addedEntries = [];

@@ -829,23 +829,54 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function fetchOpenAlexAbstract(doi, userAgent) {
+const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
+const MAX_RETRY_DELAY_MS = 15000;
+
+function getRetryDelayMs(res, attempt, baseDelayMs) {
+  const retryAfter = res?.headers?.get('retry-after')?.trim();
+  if (retryAfter && /^\d+(?:\.\d+)?$/.test(retryAfter)) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.min(seconds * 1000, MAX_RETRY_DELAY_MS);
+    }
+  }
+  return Math.min(baseDelayMs * 2 ** attempt, MAX_RETRY_DELAY_MS);
+}
+
+async function fetchOpenAlexAbstract(doi, userAgent, { maxRetries = 3, baseDelayMs = 800 } = {}) {
   const url = `https://api.openalex.org/works/https://doi.org/${doi}`;
-  const res = await fetch(url, {
-    headers: {
-      'User-Agent': userAgent,
-      Accept: 'application/json',
-    },
-    signal: AbortSignal.timeout(20000),
-  });
-  if (res.status === 404) {
-    return { checked: true, abstract: '' };
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    let res;
+    try {
+      res = await fetch(url, {
+        headers: {
+          'User-Agent': userAgent,
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(20000),
+      });
+    } catch (err) {
+      if (attempt >= maxRetries) throw err;
+      await sleep(Math.min(baseDelayMs * 2 ** attempt, MAX_RETRY_DELAY_MS));
+      continue;
+    }
+
+    if (RETRYABLE_HTTP_STATUSES.has(res.status) && attempt < maxRetries) {
+      const delayMs = getRetryDelayMs(res, attempt, baseDelayMs);
+      await res.body?.cancel?.().catch(() => {});
+      await sleep(delayMs);
+      continue;
+    }
+
+    if (res.status === 404) {
+      return { checked: true, abstract: '' };
+    }
+    if (res.status === 200) {
+      const data = await res.json();
+      return { checked: true, abstract: reconstructAbstract(data?.abstract_inverted_index) };
+    }
+    throw new Error(`OpenAlex returned HTTP ${res.status} for ${doi}`);
   }
-  if (res.status === 200) {
-    const data = await res.json();
-    return { checked: true, abstract: reconstructAbstract(data?.abstract_inverted_index) };
-  }
-  throw new Error(`OpenAlex returned HTTP ${res.status} for ${doi}`);
 }
 
 export async function syncResearchMapData({

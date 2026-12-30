@@ -1,4 +1,7 @@
 ---
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getAllPublications, groupByYear, isHighlightedAuthor } from '../lib/publications';
 import { site } from '../lib/site';
@@ -7,6 +10,13 @@ const allPublications = getAllPublications();
 const yearGroups = groupByYear(allPublications);
 const showResearchMap =
   site.publications.researchMap?.enabled !== false && allPublications.length > 0;
+const researchMapPath = path.resolve(process.cwd(), 'public/research-map.js');
+const researchMapHash = existsSync(researchMapPath)
+  ? createHash('sha256').update(readFileSync(researchMapPath)).digest('hex').slice(0, 8)
+  : '';
+const researchMapSrc = researchMapHash
+  ? `/research-map.js?v=${researchMapHash}`
+  : '/research-map.js';
 ---
 
 <BaseLayout
@@ -140,7 +150,12 @@ const showResearchMap =
   </div>
 
   {showResearchMap && (
-    <div id="publications-map-view" class="hidden mt-8" data-pagefind-ignore>
+    <div
+      id="publications-map-view"
+      class="hidden mt-8"
+      data-map-src={researchMapSrc}
+      data-pagefind-ignore
+    >
       <p id="research-map-status" class="mb-4 text-[13.5px] text-[var(--muted)]">
         Loading research map…
       </p>
@@ -158,6 +173,8 @@ const showResearchMap =
         const statusEl = document.getElementById('research-map-status');
         if (!listView || !mapView || !listBtn || !mapBtn) return;
 
+        const mapSrc = mapView.dataset.mapSrc || '/research-map.js';
+
         const ACTIVE_CLASSES = [
           'border-[var(--border)]',
           'bg-[var(--bg)]',
@@ -172,6 +189,17 @@ const showResearchMap =
         ];
 
         let mapRequested = false;
+        let prewarmed = false;
+
+        const prewarmResearchMap = () => {
+          if (prewarmed || mapRequested) return;
+          prewarmed = true;
+          const link = document.createElement('link');
+          link.rel = 'preload';
+          link.as = 'script';
+          link.href = mapSrc;
+          document.head.appendChild(link);
+        };
 
         const updateButton = (btn, active) => {
           btn.setAttribute('aria-pressed', String(active));
@@ -187,7 +215,7 @@ const showResearchMap =
             statusEl.classList.remove('hidden');
           }
           const script = document.createElement('script');
-          script.src = '/research-map.js';
+          script.src = mapSrc;
           script.async = true;
           script.addEventListener('load', () => {
             if (statusEl) {
@@ -232,6 +260,8 @@ const showResearchMap =
 
         listBtn.addEventListener('click', () => setView('list', true));
         mapBtn.addEventListener('click', () => setView('map', true));
+        mapBtn.addEventListener('mouseenter', prewarmResearchMap, { once: true });
+        mapBtn.addEventListener('focusin', prewarmResearchMap, { once: true });
 
         if (window.location.hash === '#map') {
           setView('map', false);

@@ -8,8 +8,8 @@
     "node": ">=22.22.1"
   },
   "scripts": {
-    "dev": "node scripts/build-research-map.mjs && astro dev",
-    "build": "node scripts/build-research-map.mjs && astro build && pagefind --site dist --force-language zh",
+    "dev": "node scripts/prepare-katex.mjs && node scripts/sync-image-dimensions.mjs && node scripts/build-research-map.mjs && astro dev",
+    "build": "node scripts/prepare-katex.mjs && node scripts/sync-image-dimensions.mjs && node scripts/build-research-map.mjs && astro build && pagefind --site dist --force-language zh",
     "preview": "astro preview",
     "avatar": "node scripts/prepare-avatar.mjs",
     "map": "node scripts/build-research-map.mjs"
@@ -20,7 +20,6 @@
     "@citation-js/plugin-bibtex": "^0.9.0",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/lilex": "^5.3.1",
-    "@fontsource/noto-sans-sc": "^5.3.2",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^6.0.0",
     "katex": "^0.16.47",

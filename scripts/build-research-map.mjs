@@ -1,6 +1,14 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +55,67 @@ function chooseLayout(requestedLayout, themeCount) {
     return normalized;
   }
   return themeCount <= 1 ? 'bubbles' : themeCount <= 3 ? 'overlap' : 'network';
+}
+
+function resolveEsbuild() {
+  const astroPkgPath = realpathSync(path.resolve(__dirname, '../node_modules/astro/package.json'));
+  const reqAstro = createRequire(astroPkgPath);
+  const vitePkgPath = realpathSync(reqAstro.resolve('vite/package.json'));
+  const reqVite = createRequire(vitePkgPath);
+  return reqVite('esbuild');
+}
+
+function minifyResearchMap(outPath) {
+  let source = readFileSync(outPath, 'utf-8');
+  const firstNewline = source.indexOf('\n');
+  const firstLine = firstNewline === -1 ? '' : source.slice(0, firstNewline).trim();
+  const licenseLine = /^\/\/\s*research-map\b.*\(MIT License\)/.test(firstLine)
+    ? firstLine
+    : '';
+
+  let esbuild = null;
+  try {
+    esbuild = resolveEsbuild();
+  } catch {
+    esbuild = null;
+  }
+
+  source = source.replace(/,\s*CSS\s*=\s*("(?:\\.|[^"\\])*");/, (match, cssLiteral) => {
+    try {
+      const rawCss = JSON.parse(cssLiteral);
+      let minCss;
+      if (esbuild) {
+        minCss = esbuild.transformSync(rawCss, { loader: 'css', minify: true }).code.trim();
+      } else {
+        minCss = rawCss
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .replace(/\s+/g, ' ')
+          .replace(/\s*([{}:;,>+~])\s*/g, '$1')
+          .replace(/;}/g, '}')
+          .trim();
+      }
+      return `,CSS=${JSON.stringify(minCss)};`;
+    } catch {
+      return match;
+    }
+  });
+
+  if (esbuild) {
+    try {
+      const { code } = esbuild.transformSync(source, {
+        loader: 'js',
+        minify: true,
+        legalComments: 'none',
+      });
+      const output = licenseLine ? `${licenseLine}\n${code}` : code;
+      writeFileSync(outPath, output, 'utf-8');
+      return;
+    } catch {
+      // Fall back to CSS-minified source if JS minification fails
+    }
+  }
+
+  writeFileSync(outPath, source, 'utf-8');
 }
 
 function main() {
@@ -169,6 +238,7 @@ function main() {
     execFileSync('python3', [vendorScript, '--input-json', tmpFile, '--out-js', outPath], {
       stdio: 'inherit',
     });
+    minifyResearchMap(outPath);
   } finally {
     try {
       unlinkSync(tmpFile);

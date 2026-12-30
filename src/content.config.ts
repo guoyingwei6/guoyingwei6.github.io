@@ -4,6 +4,19 @@ import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
+const FRONTMATTER_READ_BYTES = 8192;
+
+function readFrontmatterSlice(filePath: string): string {
+	const fd = fs.openSync(filePath, 'r');
+	try {
+		const buf = Buffer.allocUnsafe(FRONTMATTER_READ_BYTES);
+		const bytesRead = fs.readSync(fd, buf, 0, FRONTMATTER_READ_BYTES, 0);
+		return buf.toString('utf8', 0, bytesRead);
+	} finally {
+		fs.closeSync(fd);
+	}
+}
+
 function computeNotesManifestStamp(dir, rootDir = dir, items = []) {
 	if (!fs.existsSync(dir)) return '';
 	for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -11,7 +24,7 @@ function computeNotesManifestStamp(dir, rootDir = dir, items = []) {
 		if (ent.isDirectory()) computeNotesManifestStamp(full, rootDir, items);
 		else if (ent.isFile() && /\.md$/i.test(ent.name)) {
 			const rel = path.relative(rootDir, full).split(path.sep).join('/');
-			const raw = fs.readFileSync(full, 'utf8');
+			const raw = readFrontmatterSlice(full);
 			const fm = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw)?.[1] ?? '';
 			items.push(`${rel}:${fm}`);
 		}
@@ -32,7 +45,7 @@ const notes = defineCollection({
 			const stamp = computeNotesManifestStamp('./src/content/notes');
 			return baseNotesLoader.load({
 				...ctx,
-				generateDigest: (val) => ctx.generateDigest(`${stamp}\n${String(val)}`),
+				generateDigest: (val) => ctx.generateDigest(`v2\n${stamp}\n${String(val)}`),
 			});
 		},
 	},
