@@ -1,0 +1,3 @@
+{
+  "install": "mkdir -p \"$HOME/.local/bin\" && corepack enable --install-directory \"$HOME/.local/bin\" pnpm && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 PATH=\"$HOME/.local/bin:$PATH\" pnpm install --frozen-lockfile"
+}
