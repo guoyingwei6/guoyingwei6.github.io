@@ -17,6 +17,8 @@ Minimalist static academic homepage and technical notes site built with Astro.
 .
 ├── astro.config.mjs                 # Astro, Markdown, and site URL config
 ├── site.config.mjs                  # Single config source for URLs, profile, SEO, footer links, author aliases, and publications sync
+├── docs/performance.md              # Performance, caching, and stability architecture notes
+├── public/_headers                  # Cache-Control and security headers (Cloudflare Pages)
 ├── scripts/
 │   ├── build-research-map.mjs       # Build-time research map bundle generator
 │   ├── prepare-avatar.mjs           # Crop, compress, and strip EXIF for avatar images
@@ -66,6 +68,7 @@ pnpm map      # Rebuild the research map bundle
 - **Profile & Publications**: Edit `site.config.mjs` and `src/data/publications.bib` (or run `node scripts/sync-publications.mjs --dry-run` to check for new DOIs).
 - **Notes**: Add Markdown files under `src/content/notes/` with a valid date (`date`, `mp_publish_date`, `created`, or `updated`). Notes with `site_publish: false` are excluded at build time.
 - **Deployment**: Supports static deployment via Cloudflare Pages (`pnpm build` -> `dist`) and GitHub Pages (`.github/workflows/deploy.yml`).
+- **Performance & Caching**: See [docs/performance.md](docs/performance.md) for optimization architecture, benchmarks, and recommended CDN settings.
 
 ## License
 
