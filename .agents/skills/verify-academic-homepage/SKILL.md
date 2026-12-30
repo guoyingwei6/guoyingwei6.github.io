@@ -9,10 +9,18 @@ description: 学术主页与技术笔记静态站（Astro 6 + Pagefind + Researc
 
 ## 1. Doctor（环境与构建核验）
 
-1. 先导出路径与非交互环境变量，确保后续命令可找到 Corepack 启用的 `pnpm`：
-   `export PATH="$HOME/.local/bin:$PATH" COREPACK_ENABLE_DOWNLOAD_PROMPT=0`
+1. 按需懒安装（本仓不设 `.agents/environment.json`，避免多仓云端项目冷启动装包；仅在验收/构建时按需启用 `pnpm` 并安装依赖）：
+   ```bash
+   export PATH="$HOME/.local/bin:$PATH" COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+   if ! command -v pnpm >/dev/null 2>&1; then
+     mkdir -p "$HOME/.local/bin"
+     if command -v corepack >/dev/null 2>&1; then corepack enable --install-directory "$HOME/.local/bin" pnpm; else npm install -g --prefix "$HOME/.local" pnpm@10.6.5; fi
+   fi
+   node -v && pnpm -v
+   [ -d node_modules ] || pnpm install --frozen-lockfile
+   ```
 2. 检查工具版本：Node `>= 22.22.1`（`package.json` `engines.node`）、pnpm `10.6.5`（`packageManager`）、Python 3（`scripts/research-map/vendor_build.py` 仅用标准库）。
-3. 执行完整生产构建（真实 `package.json` 脚本：`node scripts/build-research-map.mjs && astro build && pagefind --site dist --force-language zh`）：
+3. 执行完整生产构建（真实 `package.json` 脚本：`node scripts/prepare-katex.mjs && node scripts/sync-image-dimensions.mjs && node scripts/build-research-map.mjs && astro build && pagefind --site dist --force-language zh`）：
    `pnpm run build`
 4. 校验产物均存在且非空、`languages.zh.page_count > 0`，并确认 `public/research-map.js` 仍被 `.gitignore` 忽略：
    `test -s dist/index.html && test -s dist/publications/index.html && test -s dist/notes/index.html && test -s dist/research-map.js && test -s dist/pagefind/pagefind.js && test -s dist/pagefind/pagefind-entry.json`
