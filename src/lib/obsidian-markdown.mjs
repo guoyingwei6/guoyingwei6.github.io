@@ -6,6 +6,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(MODULE_DIR, "../..");
 const NOTES_ROOT = path.join(REPO_ROOT, "src/content/notes");
+const SRC_ASSETS_ROOT = path.join(REPO_ROOT, "src/assets");
+const PUBLIC_ROOT = path.join(REPO_ROOT, "public");
+const LOCAL_IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "avif", "gif", "svg", "tiff"]);
+const PUBLIC_SKIP_DIRS = new Set(["katex", "pagefind"]);
 
 const DATE_FIELDS = ["date", "mp_publish_date", "created", "updated"];
 const SHANGHAI_FORMATTER = new Intl.DateTimeFormat("en-CA", {
@@ -355,6 +359,258 @@ function resolveNoteSlug(target) {
   if (idx.byRelPath.has(cleaned.toLowerCase())) return idx.byRelPath.get(cleaned.toLowerCase());
   const byBase = idx.byBaseName.get(cleaned) ?? idx.byBaseName.get(cleaned.toLowerCase());
   return byBase || null;
+}
+
+function hasLocalImageExt(target) {
+  const clean = String(target || "").split(/[?#]/)[0].trim();
+  const lastDot = clean.lastIndexOf(".");
+  if (lastDot === -1) return false;
+  return LOCAL_IMAGE_EXTS.has(clean.slice(lastDot + 1).toLowerCase());
+}
+
+function safeDecodeURI(value) {
+  try {
+    return decodeURI(value);
+  } catch {
+    return value;
+  }
+}
+
+function isWithinDir(candidateAbs, rootAbs) {
+  const rel = path.relative(rootAbs, candidateAbs);
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
+function getVFileAbsPath(file) {
+  const raw = file?.path;
+  if (!raw) return null;
+  if (raw instanceof URL) return fileURLToPath(raw);
+  if (typeof raw === "string") {
+    if (raw.startsWith("file://")) return fileURLToPath(raw);
+    return path.isAbsolute(raw) ? raw : path.resolve(REPO_ROOT, raw);
+  }
+  return null;
+}
+
+function listImageFiles(dir, rootDir, skipTopDirs = null, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  const isRoot = dir === rootDir;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      if (isRoot && skipTopDirs?.has(ent.name)) continue;
+      listImageFiles(full, rootDir, skipTopDirs, out);
+    } else if (ent.isFile() && hasLocalImageExt(ent.name)) {
+      const stat = fs.statSync(full);
+      const rel = path.relative(rootDir, full).split(path.sep).join("/");
+      out.push({ abs: full, rel, mtimeMs: stat.mtimeMs, size: stat.size });
+    }
+  }
+  return out;
+}
+
+let cachedImagesIndex = {
+  expiresAt: 0,
+  sig: "",
+  notesEntries: [],
+  byNotesRel: new Map(),
+  byAssetsRel: new Map(),
+  byPublicRel: new Map(),
+  byRepoRel: new Map(),
+  byBaseNotes: new Map(),
+  byBaseAssets: new Map(),
+  byBasePublic: new Map(),
+};
+
+function addBaseEntry(map, key, entry) {
+  let list = map.get(key);
+  if (!list) {
+    list = [];
+    map.set(key, list);
+  }
+  if (!list.some((item) => item.abs === entry.abs)) {
+    list.push(entry);
+  }
+}
+
+function buildImageBucket(rawFiles, rootKind, byRel, byBase, byRepoRel) {
+  const entries = [];
+  for (const f of rawFiles) {
+    const relNfc = f.rel.normalize("NFC");
+    const relFromRepo = path.relative(REPO_ROOT, f.abs).split(path.sep).join("/").normalize("NFC");
+    const baseNfc = (relNfc.split("/").pop() ?? relNfc).normalize("NFC");
+    const entry = {
+      abs: f.abs,
+      rootKind,
+      relFromRoot: f.rel,
+      relFromRepo,
+      baseNfc,
+      baseLower: baseNfc.toLowerCase(),
+    };
+    entries.push(entry);
+    byRel.set(relNfc, entry);
+    byRel.set(relNfc.toLowerCase(), entry);
+    if (!byRepoRel.has(relFromRepo)) byRepoRel.set(relFromRepo, entry);
+    if (!byRepoRel.has(relFromRepo.toLowerCase())) byRepoRel.set(relFromRepo.toLowerCase(), entry);
+    addBaseEntry(byBase, baseNfc, entry);
+    addBaseEntry(byBase, entry.baseLower, entry);
+  }
+  return entries;
+}
+
+function getLocalImagesIndex() {
+  const now = Date.now();
+  if (now < cachedImagesIndex.expiresAt) return cachedImagesIndex;
+
+  const notesRaw = listImageFiles(NOTES_ROOT, NOTES_ROOT).sort((a, b) => a.rel.localeCompare(b.rel));
+  const assetsRaw = listImageFiles(SRC_ASSETS_ROOT, SRC_ASSETS_ROOT).sort((a, b) => a.rel.localeCompare(b.rel));
+  const publicRaw = listImageFiles(PUBLIC_ROOT, PUBLIC_ROOT, PUBLIC_SKIP_DIRS).sort((a, b) => a.rel.localeCompare(b.rel));
+  const sig = [
+    ...notesRaw.map((f) => `n:${f.rel}:${f.size}:${f.mtimeMs}`),
+    ...assetsRaw.map((f) => `a:${f.rel}:${f.size}:${f.mtimeMs}`),
+    ...publicRaw.map((f) => `p:${f.rel}:${f.size}:${f.mtimeMs}`),
+  ].join("|");
+
+  if (cachedImagesIndex.sig === sig) {
+    cachedImagesIndex.expiresAt = now + 2000;
+    return cachedImagesIndex;
+  }
+
+  const byNotesRel = new Map();
+  const byAssetsRel = new Map();
+  const byPublicRel = new Map();
+  const byRepoRel = new Map();
+  const byBaseNotes = new Map();
+  const byBaseAssets = new Map();
+  const byBasePublic = new Map();
+
+  const notesEntries = buildImageBucket(notesRaw, "notes", byNotesRel, byBaseNotes, byRepoRel);
+  buildImageBucket(assetsRaw, "assets", byAssetsRel, byBaseAssets, byRepoRel);
+  buildImageBucket(publicRaw, "public", byPublicRel, byBasePublic, byRepoRel);
+
+  cachedImagesIndex = {
+    expiresAt: now + 2000,
+    sig,
+    notesEntries,
+    byNotesRel,
+    byAssetsRel,
+    byPublicRel,
+    byRepoRel,
+    byBaseNotes,
+    byBaseAssets,
+    byBasePublic,
+  };
+  return cachedImagesIndex;
+}
+
+function pickNearestEntry(candidates, currentNoteDir) {
+  if (!candidates || candidates.length === 0) return null;
+  if (candidates.length === 1) return candidates[0];
+  let best = candidates[0];
+  let bestScore = Infinity;
+  for (const entry of candidates) {
+    const parts = path.relative(currentNoteDir, entry.abs).split(path.sep);
+    let upCount = 0;
+    while (upCount < parts.length && parts[upCount] === "..") upCount++;
+    const score = upCount * 100 + parts.length;
+    if (
+      score < bestScore ||
+      (score === bestScore && entry.relFromRepo.localeCompare(best.relFromRepo) < 0)
+    ) {
+      best = entry;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function formatLocalImageUrl(entry, currentNoteDir) {
+  if (entry.rootKind === "public") {
+    return "/" + encodeURI(entry.relFromRoot);
+  }
+  let rel = path.relative(currentNoteDir, entry.abs).split(path.sep).join("/");
+  if (!rel.startsWith("./") && !rel.startsWith("../")) {
+    rel = "./" + rel;
+  }
+  return encodeURI(rel);
+}
+
+function resolveLocalImage(rawTarget, currentNotePath) {
+  const cleanRaw = safeDecodeURI(String(rawTarget || "").split(/[?#]/)[0])
+    .replace(/\\/g, "/")
+    .trim();
+  if (!cleanRaw || !hasLocalImageExt(cleanRaw)) return null;
+  if (/^(?:https?:|data:|mailto:|javascript:|\/\/)/i.test(cleanRaw)) return null;
+
+  const idx = getLocalImagesIndex();
+  const currentNoteDir = currentNotePath ? path.dirname(currentNotePath) : NOTES_ROOT;
+  const stripped = cleanRaw.replace(/^\/+/, "").replace(/^\.\//, "").normalize("NFC");
+  const strippedLower = stripped.toLowerCase();
+
+  let matched = null;
+
+  // 1. Relative to current note directory
+  if (!cleanRaw.startsWith("/")) {
+    const candidateAbs = path.resolve(currentNoteDir, cleanRaw);
+    if (isWithinDir(candidateAbs, NOTES_ROOT)) {
+      const rel = path.relative(NOTES_ROOT, candidateAbs).split(path.sep).join("/").normalize("NFC");
+      matched = idx.byNotesRel.get(rel) ?? idx.byNotesRel.get(rel.toLowerCase()) ?? null;
+    } else if (isWithinDir(candidateAbs, SRC_ASSETS_ROOT)) {
+      const rel = path.relative(SRC_ASSETS_ROOT, candidateAbs).split(path.sep).join("/").normalize("NFC");
+      matched = idx.byAssetsRel.get(rel) ?? idx.byAssetsRel.get(rel.toLowerCase()) ?? null;
+    }
+  }
+
+  // 2. Exact path in notes root
+  if (!matched) {
+    matched = idx.byNotesRel.get(stripped) ?? idx.byNotesRel.get(strippedLower) ?? null;
+  }
+
+  // 3. Exact repo-relative path
+  if (!matched) {
+    matched = idx.byRepoRel.get(stripped) ?? idx.byRepoRel.get(strippedLower) ?? null;
+  }
+
+  // 4. Exact path in src/assets, then public
+  if (!matched) {
+    matched =
+      idx.byAssetsRel.get(stripped) ??
+      idx.byAssetsRel.get(strippedLower) ??
+      idx.byPublicRel.get(stripped) ??
+      idx.byPublicRel.get(strippedLower) ??
+      null;
+  }
+
+  // 5. Suffix match within notes root when path contains '/'
+  if (!matched && stripped.includes("/")) {
+    const exactMatches = idx.notesEntries.filter((e) =>
+      e.relFromRoot.normalize("NFC").endsWith("/" + stripped),
+    );
+    if (exactMatches.length > 0) {
+      matched = pickNearestEntry(exactMatches, currentNoteDir);
+    } else {
+      const ciMatches = idx.notesEntries.filter((e) =>
+        e.relFromRoot.normalize("NFC").toLowerCase().endsWith("/" + strippedLower),
+      );
+      matched = pickNearestEntry(ciMatches, currentNoteDir);
+    }
+  }
+
+  // 6. Basename shortest-path lookup when target has no '/'
+  if (!matched && !stripped.includes("/")) {
+    const noteExact = idx.byBaseNotes.get(stripped);
+    const noteCi = idx.byBaseNotes.get(strippedLower);
+    matched =
+      pickNearestEntry(noteExact, currentNoteDir) ??
+      pickNearestEntry(noteCi, currentNoteDir) ??
+      pickNearestEntry(idx.byBaseAssets.get(stripped), currentNoteDir) ??
+      pickNearestEntry(idx.byBaseAssets.get(strippedLower), currentNoteDir) ??
+      pickNearestEntry(idx.byBasePublic.get(stripped), currentNoteDir) ??
+      pickNearestEntry(idx.byBasePublic.get(strippedLower), currentNoteDir) ??
+      null;
+  }
+
+  return matched ? formatLocalImageUrl(matched, currentNoteDir) : null;
 }
 
 function splitQuotePrefix(line) {
@@ -946,7 +1202,7 @@ function resolveHeadingAnchor(headingText, headingInfo) {
   return `#${slugger.slug(clean)}`;
 }
 
-function buildWikiNodes(rawText, headingInfo) {
+function buildWikiNodes(rawText, headingInfo, currentNotePath) {
   const nodes = [];
   let lastIndex = 0;
   WIKI_TOKEN_RE.lastIndex = 0;
@@ -971,6 +1227,17 @@ function buildWikiNodes(rawText, headingInfo) {
 
     if (isEmbed) {
       if (notePart) {
+        if (hasLocalImageExt(notePart)) {
+          const imageUrl = resolveLocalImage(notePart, currentNotePath);
+          if (imageUrl) {
+            nodes.push({
+              type: "image",
+              url: imageUrl,
+              alt: cleanedAlias,
+            });
+            continue;
+          }
+        }
         const slug = resolveNoteSlug(notePart);
         if (slug) {
           let anchor = "";
@@ -1158,7 +1425,7 @@ function processBlockIdParagraph(node) {
   return null;
 }
 
-function walkMdast(node, headingInfo) {
+function walkMdast(node, headingInfo, currentNotePath) {
   if (!node || typeof node !== "object") return;
 
   if (node.type === "code" && (node.lang || "").trim().toLowerCase() === "mermaid") {
@@ -1184,6 +1451,21 @@ function walkMdast(node, headingInfo) {
     return;
   }
 
+  if (node.type === "image" && typeof node.url === "string") {
+    const rawUrl = node.url.trim();
+    if (
+      rawUrl &&
+      !/^(?:https?:|data:|mailto:|javascript:|\/\/|#)/i.test(rawUrl) &&
+      !rawUrl.startsWith("/")
+    ) {
+      const resolved = resolveLocalImage(rawUrl, currentNotePath);
+      if (resolved) {
+        node.url = resolved;
+      }
+    }
+    return;
+  }
+
   if (SKIP_MDAST_TYPES.has(node.type)) return;
 
   if (node.type === "blockquote") {
@@ -1202,7 +1484,7 @@ function walkMdast(node, headingInfo) {
     }
     if (child.type === "text" && typeof child.value === "string" && child.value.includes("[[")) {
       if (child.value.includes("]]")) {
-        nextChildren.push(...buildWikiNodes(child.value, headingInfo));
+        nextChildren.push(...buildWikiNodes(child.value, headingInfo, currentNotePath));
         continue;
       }
       // Reassemble wikilinks split by inlineMath (e.g. [[#阈值 $F_{ST}$ 分析]])
@@ -1223,12 +1505,12 @@ function walkMdast(node, headingInfo) {
         }
       }
       if (endIdx !== -1) {
-        nextChildren.push(...buildWikiNodes(combined, headingInfo));
+        nextChildren.push(...buildWikiNodes(combined, headingInfo, currentNotePath));
         i = endIdx;
         continue;
       }
     }
-    walkMdast(child, headingInfo);
+    walkMdast(child, headingInfo, currentNotePath);
     nextChildren.push(child);
   }
   node.children = nextChildren;
@@ -1245,9 +1527,9 @@ export function remarkObsidianCompat() {
       return prevParser.call(this, preprocessObsidianMarkdown(doc), file);
     };
   }
-  return (tree) => {
+  return (tree, file) => {
     const headingInfo = collectHeadingSlugs(tree);
-    walkMdast(tree, headingInfo);
+    walkMdast(tree, headingInfo, getVFileAbsPath(file));
   };
 }
 
@@ -1327,7 +1609,7 @@ export function remarkMathCompat() {
   };
 }
 
-function applyObsidianImageSize(props) {
+function applyObsidianImageSize(props, { preserveNaturalDimensions = false } = {}) {
   const rawAlt = typeof props.alt === "string" ? props.alt : "";
   if (!rawAlt) return;
 
@@ -1335,8 +1617,10 @@ function applyObsidianImageSize(props) {
   if (sizeOnly) {
     const [, w, h] = sizeOnly;
     props.alt = "";
-    props.width = w;
-    if (h) props.height = h;
+    if (!preserveNaturalDimensions) {
+      props.width = w;
+      if (h) props.height = h;
+    }
     props.style = `max-width: min(100%, ${w}px); height: auto;`;
     return;
   }
@@ -1345,8 +1629,10 @@ function applyObsidianImageSize(props) {
   if (withAlt) {
     const [, label, w, h] = withAlt;
     props.alt = label.trim();
-    props.width = w;
-    if (h) props.height = h;
+    if (!preserveNaturalDimensions) {
+      props.width = w;
+      if (h) props.height = h;
+    }
     props.style = `max-width: min(100%, ${w}px); height: auto;`;
   }
 }
@@ -1478,10 +1764,13 @@ function walkHast(node, headingIdMap, state) {
       node.properties = node.properties || {};
       node.properties.loading = "lazy";
       node.properties.decoding = "async";
-      applyObsidianImageSize(node.properties);
 
       const src = typeof node.properties.src === "string" ? node.properties.src.trim() : "";
-      if (/^https?:\/\//i.test(src) && state.externalImageOrigins.size < 2) {
+      const isExternal = /^https?:\/\//i.test(src);
+      const isLocalAstroImage = Boolean(src) && !isExternal && !src.startsWith("/") && !/^data:/i.test(src);
+      applyObsidianImageSize(node.properties, { preserveNaturalDimensions: isLocalAstroImage });
+
+      if (isExternal && state.externalImageOrigins.size < 2) {
         try {
           state.externalImageOrigins.add(new URL(src).origin);
         } catch {

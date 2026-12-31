@@ -26,10 +26,11 @@ Summary of the full-site performance, caching, accessibility, and sync-resilienc
 - Kept variable fonts `DM Sans` and `Lilex` (`woff2` only) and preloaded the Latin `DM Sans Variable` `.woff2` in `src/layouts/BaseLayout.astro` to flatten the CSS-to-font waterfall.
 - Extracted `.woff2`-only `katex-swap.min.css` and its 20 font files into `public/katex/` via `scripts/prepare-katex.mjs`, loading it only on notes that actually render math formulas.
 
-### Scalable External Images & Zero CLS
+### Scalable Images & Zero CLS
 - Kept external image hosting decoupled from `dist/` (`0 MB` added to static deploys) so the site scales to 100k+ images without hitting static host size or file-count limits.
 - Added zero-dependency `scripts/sync-image-dimensions.mjs`, which scans published notes and probes newly added external image URLs using HTTP `Range: bytes=0-65535` header reads (parsing PNG, GIF, WebP, and JPEG headers with a safe fallback for oversized JPEG headers). Results are cached in `src/data/image-dimensions.json`, requiring `0` network requests for known URLs.
 - Injected explicit `width` and `height` attributes and non-CORS `<link rel="preconnect">` hints (up to 2 origins per note) in `src/lib/obsidian-markdown.mjs`.
+- Added automatic local image attachment resolution in `src/lib/obsidian-markdown.mjs` and `src/content.config.ts` for Obsidian embeds (`![[image.png]]`) and relative Markdown links under `src/content/notes/` (or `src/assets/`), routing them through Astro's WebP optimization with natural `width`/`height` preserved and gracefully skipping missing embeds—leaving external `https://` image URLs untouched.
 - Switched the homepage avatar in `src/pages/index.astro` to Astro `<Picture>` generating responsive `avif` and `webp` sources (`96w`, `192w`, `288w`).
 - Removed an outlier note that embedded `324 KB` of inline Base64 JPEG data inside Markdown (`358.8 KB` single HTML document).
 

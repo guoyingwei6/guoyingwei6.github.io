@@ -32,6 +32,22 @@ function computeNotesManifestStamp(dir, rootDir = dir, items = []) {
 	return items.sort().join('\n---\n');
 }
 
+const LOCAL_IMAGE_EXT_RE = /\.(?:png|jpg|jpeg|webp|avif|gif|svg|tiff)$/i;
+
+function computeImagesManifestStamp(dir: string, label: string, rootDir = dir, items: string[] = []): string {
+	if (!fs.existsSync(dir)) return '';
+	for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+		const full = path.join(dir, ent.name);
+		if (ent.isDirectory()) computeImagesManifestStamp(full, label, rootDir, items);
+		else if (ent.isFile() && LOCAL_IMAGE_EXT_RE.test(ent.name)) {
+			const rel = path.relative(rootDir, full).split(path.sep).join('/');
+			const stat = fs.statSync(full);
+			items.push(`${label}:${rel}:${stat.size}:${stat.mtimeMs}`);
+		}
+	}
+	return items.sort().join('\n');
+}
+
 const baseNotesLoader = glob({
 	pattern: '**/*.md',
 	base: './src/content/notes',
@@ -42,10 +58,14 @@ const notes = defineCollection({
 	loader: {
 		name: 'notes-with-wikilink-manifest',
 		load: (ctx) => {
-			const stamp = computeNotesManifestStamp('./src/content/notes');
+			const stamp = [
+				computeNotesManifestStamp('./src/content/notes'),
+				computeImagesManifestStamp('./src/content/notes', 'notes'),
+				computeImagesManifestStamp('./src/assets', 'assets'),
+			].join('\n===\n');
 			return baseNotesLoader.load({
 				...ctx,
-				generateDigest: (val) => ctx.generateDigest(`v2\n${stamp}\n${String(val)}`),
+				generateDigest: (val) => ctx.generateDigest(`v3\n${stamp}\n${String(val)}`),
 			});
 		},
 	},

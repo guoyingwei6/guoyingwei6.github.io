@@ -6,7 +6,7 @@ Minimalist static academic homepage and technical notes site built with Astro.
 
 - **Static & Fast**: Built with [Astro 6](https://astro.build), [Tailwind CSS v4](https://tailwindcss.com), and TypeScript.
 - **Full-Text Search**: Client-side search powered by [Pagefind](https://pagefind.app) (`/` or `Cmd/Ctrl + K`), lazy-loaded on demand.
-- **Obsidian-Compatible Markdown**: Supports KaTeX math, dual-theme Shiki syntax highlighting, callouts, wikilinks, highlights, and on-demand Mermaid diagrams.
+- **Obsidian-Compatible Markdown**: Supports KaTeX math, dual-theme Shiki syntax highlighting, callouts, wikilinks, local image embeds (`![[image.png]]`), highlights, and on-demand Mermaid diagrams.
 - **Automated Publications Sync**: Parses BibTeX (`src/data/publications.bib`) at build time and syncs new DOIs monthly from OpenAlex, ORCID, and CrossRef via GitHub Actions.
 - **Interactive Research Map**: Lazy-loaded `List / Map` toggle on Publications with adaptive layouts, linked timeline, species filters, and fully local auto-evolving topic clustering.
 - **Typography & Theming**: Self-hosted variable fonts (`DM Sans`, `Lilex`) with native system CJK fallback, plus light and dark mode support.
@@ -66,7 +66,7 @@ pnpm map      # Rebuild the research map bundle
 ## Content & Deployment
 
 - **Profile & Publications**: Edit `site.config.mjs` and `src/data/publications.bib` (or run `node scripts/sync-publications.mjs --dry-run` to check for new DOIs).
-- **Notes**: Add Markdown files under `src/content/notes/` with a valid date (`date`, `mp_publish_date`, `created`, or `updated`). Notes with `site_publish: false` are excluded at build time.
+- **Notes**: Add Markdown files under `src/content/notes/` with a valid date (`date`, `mp_publish_date`, `created`, or `updated`). Notes with `site_publish: false` are excluded at build time. Both external image URLs and local image attachments under `src/content/notes/` (`![[image.png]]` or relative paths, auto-optimized to WebP by Astro) are supported.
 - **Deployment**: Supports static deployment via Cloudflare Pages (`pnpm build` -> `dist`) and GitHub Pages (`.github/workflows/deploy.yml`).
 - **Performance & Caching**: See [docs/performance.md](docs/performance.md) for optimization architecture, benchmarks, and recommended CDN settings.
 
