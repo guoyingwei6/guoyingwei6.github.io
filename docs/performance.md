@@ -40,6 +40,7 @@ Summary of the full-site performance, caching, accessibility, and sync-resilienc
 - Deferred Mermaid initialization in `src/pages/notes/[slug].astro` behind an `IntersectionObserver` (`rootMargin: "400px 0px"`) and added `role="img"` / `aria-label="Diagram"` to rendered SVGs without an accessible name.
 - Moved code-block copy-button enhancement out of `src/layouts/BaseLayout.astro` into `src/pages/notes/[slug].astro` (short-circuiting when no code blocks exist), and fixed `<html lang>` on non-English notes (`zh-CN` vs. `en`).
 - Added hover/focus prewarming for Pagefind (`src/components/SearchModal.astro`) and the Research Map bundle (`src/pages/publications.astro`), plus `ArrowDown` / `ArrowUp` / `Enter` keyboard selection in the search modal.
+- Added a zero-dependency native `<dialog>` image lightbox in `src/pages/notes/[slug].astro` (`0` extra initial requests, click-outside / `Esc` dismissal, and full-width vertical scrolling for tall figures).
 - Minified `public/research-map.js` and its embedded CSS in `scripts/build-research-map.mjs`, and appended a build-time SHA-256 `?v=<hash>` query string for safe cache busting.
 
 ### Caching, Security & Sync Resilience

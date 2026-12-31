@@ -333,12 +333,14 @@
       if (dialog?.open) {
         closeDialog();
       } else {
+        document.querySelectorAll<HTMLDialogElement>("dialog[open]:not(#search-dialog)").forEach((d) => d.close());
         openDialog();
       }
       return;
     }
 
     if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (document.querySelector("dialog[open]")) return;
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName.toLowerCase();
       if (

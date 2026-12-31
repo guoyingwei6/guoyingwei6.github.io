@@ -130,6 +130,38 @@ const katexCssHref = katexCssHash
 			</aside>
 		)}
 	</div>
+
+	<dialog
+		id="image-lightbox"
+		class="image-lightbox"
+		aria-label="Image preview"
+		data-pagefind-ignore
+	>
+		<button
+			type="button"
+			id="lightbox-close"
+			class="image-lightbox-close"
+			aria-label="Close image preview"
+		>
+			<svg
+				width="18"
+				height="18"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+			>
+				<path d="M18 6 6 18"></path>
+				<path d="m6 6 12 12"></path>
+			</svg>
+		</button>
+		<div id="lightbox-stage" class="image-lightbox-stage">
+			<img id="lightbox-img" class="image-lightbox-img" alt="" decoding="async" />
+		</div>
+	</dialog>
 </BaseLayout>
 
 <style>
@@ -328,5 +360,63 @@ const katexCssHref = katexCssHash
 		} else {
 			startMermaid();
 		}
+	}
+
+	const lightbox = document.getElementById('image-lightbox') as HTMLDialogElement | null;
+	const lightboxImg = document.getElementById('lightbox-img') as HTMLImageElement | null;
+	const proseImages = Array.from(
+		document.querySelectorAll<HTMLImageElement>('.note-prose img'),
+	).filter((img) => !img.closest('a'));
+
+	if (lightbox && lightboxImg && proseImages.length > 0) {
+		const updateTallMode = (img: HTMLImageElement) => {
+			const nw = img.naturalWidth || Number(img.getAttribute('width')) || 0;
+			const nh = img.naturalHeight || Number(img.getAttribute('height')) || 0;
+			const maxH = window.innerHeight * 0.9;
+			const targetMinW = Math.min(window.innerWidth * 0.92, nw || Infinity, 1080);
+			if (nw > 0 && nh > maxH && nw * (maxH / nh) < targetMinW) {
+				lightbox.dataset.tall = 'true';
+			} else {
+				delete lightbox.dataset.tall;
+			}
+		};
+
+		for (const img of proseImages) {
+			img.dataset.zoomable = 'true';
+			img.addEventListener('click', () => {
+				const src = img.currentSrc || img.getAttribute('src') || '';
+				if (!src) return;
+				updateTallMode(img);
+				lightboxImg.src = src;
+				lightboxImg.alt = img.alt || 'Image preview';
+				if (!img.naturalWidth) {
+					lightboxImg.addEventListener(
+						'load',
+						() => {
+							if (lightbox.open) updateTallMode(lightboxImg);
+						},
+						{ once: true },
+					);
+				}
+				if (!lightbox.open) lightbox.showModal();
+				lightbox.scrollTop = 0;
+			});
+		}
+
+		lightbox.addEventListener('click', (event) => {
+			if (
+				event.target === lightbox &&
+				(event.clientX >= lightbox.clientWidth || event.clientY >= lightbox.clientHeight)
+			) {
+				return;
+			}
+			lightbox.close();
+		});
+
+		lightbox.addEventListener('close', () => {
+			lightboxImg.removeAttribute('src');
+			lightboxImg.alt = '';
+			delete lightbox.dataset.tall;
+		});
 	}
 </script>
